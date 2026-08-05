@@ -1,4 +1,4 @@
-FROM golang:1.26.3-alpine
+FROM golang:1.26.5-alpine
 
 WORKDIR /app
 
@@ -11,5 +11,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 USER appuser
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
 
 ENTRYPOINT ["/app/layerlint"]

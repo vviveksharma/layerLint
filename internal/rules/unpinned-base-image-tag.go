@@ -21,28 +21,49 @@ func (r UnpinnedBaseImageTag) Check(file string, instructions []models.Instructi
 
 		imageName := extractImageName(ins.Args)
 
+		if isScratchImage(imageName) {
+			continue
+		}
+
+		if isDigestPinned(imageName) {
+			continue
+		}
+
+		if isVariableImage(imageName) {
+			continue
+		}
+
 		if isUnpinnedImage(imageName) {
 			findings = append(findings, models.Finding{
-				RuleID:     r.ID(),
-				Severity:   "medium",
-				File:       file,
-				Line:       ins.Line,
-				Title:      "Unpinned base image tag detected",
-				Message:    "Base image uses ':latest' or no tag (implicit :latest), which hurts reproducibility and can cause unexpected rebuilds when the upstream image changes.",
-				Suggestion: "Pin to a specific version tag (e.g., 'node:18.20.0', 'ubuntu:22.04', 'golang:1.22.3').",
+				RuleID:		r.ID(),
+				Severity:	"medium",
+				File:		file,
+				Line:		ins.Line,
+				Title:		"Unpinned base image tag detected",
+				Message:	"Base image '" + imageName + "' uses ':latest' or no tag (implicit :latest), so builds are not reproducible — the exact image contents can change when the upstream image is updated.",
+				Suggestion:	"Pin to a specific version tag (e.g., 'golang:1.23.0') for fully reproducible builds, or use a rolling tag like 'golang:latest' or 'golang:bookworm' if you prefer automatic security updates. For maximum supply-chain security, use a digest pin (e.g., 'node@sha256:...').",
 			})
 		}
 	}
 	return findings
 }
 
+// extractImageName pulls the image reference from a FROM instruction's args.
+// Handles --platform= flag and AS alias.
 func extractImageName(args string) string {
 	args = strings.TrimPrefix(args, "FROM ")
+	args = strings.TrimPrefix(args, "from ")
 
-	if strings.HasPrefix(args, "--platform=") {
+	if strings.HasPrefix(args, "--platform") {
 		parts := strings.Fields(args)
 		if len(parts) > 1 {
-			args = strings.Join(parts[1:], " ")
+
+			if strings.Contains(parts[0], "=") {
+				args = strings.Join(parts[1:], " ")
+			} else if len(parts) > 2 {
+
+				args = strings.Join(parts[2:], " ")
+			}
 		}
 	}
 

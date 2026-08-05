@@ -19,6 +19,7 @@ func DefaultRules() []models.Rule {
 		rules.RunAsRoot{},
 		rules.WgetCurlWithoutChecksum{},
 		rules.AddInsteadOfCopy{},
+		rules.MissingHealthcheck{},
 	}
 }
 

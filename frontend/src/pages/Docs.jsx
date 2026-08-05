@@ -12,7 +12,7 @@ const rules = [
     category: 'Layer Caching',
     description: 'Copying application code before installing dependencies breaks Docker layer caching. When you change any file in your app, Docker rebuilds all layers including dependency installation.',
     problem: 'Every code change forces complete dependency reinstallation, even if package.json/requirements.txt/go.mod hasn\'t changed. This multiplies build times by 10-50x for large projects.',
-    impact: '45 seconds wasted per build × 50 builds/day = 37.5 minutes of developer time lost daily',
+    impact: '45 seconds wasted per build x 50 builds/day = 37.5 minutes of developer time lost daily',
     badExample: `FROM node:20-alpine
 
 COPY . /app
@@ -138,13 +138,13 @@ Context: 85 MB transferred, 2s upload time`,
     badExample: `RUN npm install
 RUN pip install -r requirements.txt
 RUN go mod download`,
-    goodExample: `RUN --mount=type=cache,target=/root/.npm \\
+    goodExample: `RUN --mount=type=cache,target=/root/.npm \
     npm install
 
-RUN --mount=type=cache,target=/root/.cache/pip \\
+RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt
 
-RUN --mount=type=cache,target=/go/pkg/mod \\
+RUN --mount=type=cache,target=/go/pkg/mod \
     go mod download`,
     fix: 'Add --mount=type=cache,target=<cache-dir> to RUN commands that download packages. Use correct cache paths for each package manager.'
   },
@@ -154,15 +154,15 @@ RUN --mount=type=cache,target=/go/pkg/mod \\
     severity: 'medium',
     category: 'Layer Caching',
     description: 'Running apt-get update in a separate layer from apt-get install causes caching issues. The update layer is cached, but package lists become stale.',
-    problem: 'Cached update layers mean subsequent builds use outdated package lists, potentially installing vulnerable or incorrect versions.',
-    impact: 'Stale package installations, potential security vulnerabilities, build failures',
+    problem: 'Cached update layers mean subsequent builds use outdated package lists, potentially installing vulnerable or incorrect versions. Also, omitting --no-install-recommends installs unnecessary packages, bloating the image and increasing attack surface.',
+    impact: 'Stale package installations, potential security vulnerabilities, build failures, 50-200MB larger images',
     badExample: `RUN apt-get update
 RUN apt-get install -y curl wget`,
-    goodExample: `RUN apt-get update && apt-get install -y \\
-    curl \\
-    wget \\
+    goodExample: `RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    wget \
     && rm -rf /var/lib/apt/lists/*`,
-    fix: 'Chain apt-get update && apt-get install in single RUN. Clean lists after install with rm -rf /var/lib/apt/lists/* to reduce image size.'
+    fix: 'Chain apt-get update && apt-get install in single RUN. Always use --no-install-recommends to skip unnecessary packages. Clean lists after install with rm -rf /var/lib/apt/lists/* to reduce image size.'
   },
   {
     id: 'multiple-broad-copies',
@@ -215,6 +215,22 @@ COPY --from=builder /app/dist ./dist`,
     fix: 'Install dependencies once per stage. Use npm ci for production. In multi-stage builds, consider copying node_modules from builder if appropriate.'
   },
   {
+    id: 'missing-healthcheck',
+    title: 'Missing HEALTHCHECK Instruction',
+    severity: 'medium',
+    category: 'Production Readiness',
+    description: 'Production containers should tell orchestrators if they are healthy. Without HEALTHCHECK, Kubernetes and Docker cannot distinguish between a running process and a healthy, traffic-serving application.',
+    problem: 'Without HEALTHCHECK, container orchestrators have no way to know if your app is actually working. A stalled or deadlocked process appears "running" but serves no traffic. Rollouts become risky, auto-healing is impossible.',
+    impact: 'Unreliable rollouts, no auto-healing, silent failures in production, longer incident response times',
+    badExample: `FROM node:20-alpine
+CMD ["node", "server.js"]`,
+    goodExample: `FROM node:20-alpine
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8080/health || exit 1
+CMD ["node", "server.js"]`,
+    fix: 'Add a health endpoint to your application and configure HEALTHCHECK with appropriate intervals. Use --start-period to account for startup time. Keep the check lightweight and specific to actual app health, not just process existence.'
+  },
+  {
     id: 'add-instead-of-copy',
     title: 'ADD Instead of COPY',
     severity: 'low',
@@ -243,11 +259,11 @@ COPY . /app/`,
     impact: 'Security vulnerabilities, supply chain attacks, corrupted binaries in production',
     badExample: `RUN curl -L https://example.com/binary -o /usr/local/bin/tool
 RUN wget https://example.com/package.tar.gz && tar -xzf package.tar.gz`,
-    goodExample: `RUN curl -L https://example.com/binary -o /usr/local/bin/tool \\
+    goodExample: `RUN curl -L https://example.com/binary -o /usr/local/bin/tool \
     && echo "a3b5c7d9e1f2... /usr/local/bin/tool" | sha256sum -c -
 
-RUN wget https://example.com/package.tar.gz \\
-    && echo "f2e1d9c7b5a3... package.tar.gz" | sha256sum -c - \\
+RUN wget https://example.com/package.tar.gz \
+    && echo "f2e1d9c7b5a3... package.tar.gz" | sha256sum -c - \
     && tar -xzf package.tar.gz`,
     fix: 'Always verify downloads with sha256sum or sha512sum. Get checksums from official sources. Use && echo "CHECKSUM filename" | sha256sum -c - pattern.'
   }
@@ -316,10 +332,10 @@ function Docs() {
                 to="/"
                 className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
               >
-                ← Back to Home
+                &larr; Back to Home
               </Link>
               <a
-                href="https://github.com/yourusername/layerlint"
+                href="https://github.com/vviveksharma/layerLint"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="p-2 rounded-lg hover:bg-gray-100 transition-colors"
@@ -451,11 +467,11 @@ function Docs() {
                   <h2 className="text-2xl font-serif font-bold text-gray-900 mb-4">
                     Code Examples
                   </h2>
-                  
+
                   <div className="grid md:grid-cols-2 gap-6">
                     <div>
                       <div className="flex items-center gap-2 mb-3">
-                        <span className="text-sm font-semibold text-red-600">❌ Bad Practice</span>
+                        <span className="text-sm font-semibold text-red-600">&times; Bad Practice</span>
                       </div>
                       <pre className="bg-red-50 border border-red-200 rounded-lg p-4 overflow-x-auto text-sm">
                         <code className="text-red-900 font-mono">{selectedRule.badExample}</code>
@@ -464,7 +480,7 @@ function Docs() {
 
                     <div>
                       <div className="flex items-center gap-2 mb-3">
-                        <span className="text-sm font-semibold text-green-600">✅ Good Practice</span>
+                        <span className="text-sm font-semibold text-green-600">&#10003; Good Practice</span>
                       </div>
                       <pre className="bg-green-50 border border-green-200 rounded-lg p-4 overflow-x-auto text-sm">
                         <code className="text-green-900 font-mono">{selectedRule.goodExample}</code>

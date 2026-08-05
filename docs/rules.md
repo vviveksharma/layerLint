@@ -236,3 +236,45 @@ RUN curl -L https://example.com/binary -o /usr/local/bin/tool && \
 ```
 
 Get the checksum from the official source, verify it.
+
+## missing-healthcheck
+
+**Medium Severity**
+
+Production containers should tell orchestrators if they're healthy. Without `HEALTHCHECK`, Kubernetes and Docker can't tell if your app is actually serving traffic or just running but broken.
+
+Bad:
+```dockerfile
+FROM node:18
+CMD ["node", "server.js"]  # No way to check if it's working
+```
+
+Good:
+```dockerfile
+FROM node:18
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8080/health || exit 1
+CMD ["node", "server.js"]
+```
+
+Add a health endpoint to your app and check it. Makes rollouts safer, debugging easier.
+
+## apt-update-without-install (enhanced)
+
+**Medium Severity**
+
+Don't run `apt-get update` in a separate RUN from `apt-get install`. The update layer gets cached and goes stale.
+
+Also: always use `--no-install-recommends` with `apt-get install`. It skips recommended packages that are usually unnecessary — smaller image, smaller attack surface.
+
+Bad:
+```dockerfile
+RUN apt-get update && apt-get install -y curl
+```
+
+Good:
+```dockerfile
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+```
+
+Chain them together, use `--no-install-recommends`, clean up after.

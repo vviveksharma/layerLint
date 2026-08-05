@@ -8,16 +8,48 @@ const RulesShowcase = () => {
       severity: 'Critical',
       title: 'Broad COPY Before Dependencies',
       description: 'Copying all source files before installing dependencies breaks layer cache and forces unnecessary rebuilds.',
-      impact: '30-45s slower builds',
+      impact: '30-45s slower builds per change',
       fix: 'Copy dependency manifests first, install dependencies, then copy source code'
     },
     {
-      id: 'dockerfile/inefficient-cache',
+      id: 'dockerfile/missing-healthcheck',
       severity: 'High',
-      title: 'Inefficient Layer Ordering',
-      description: 'Frequently changing instructions placed before stable ones invalidate cache unnecessarily.',
-      impact: '15-20s slower builds',
-      fix: 'Place static dependencies and configuration before frequently changing source code'
+      title: 'Missing HEALTHCHECK Instruction',
+      description: 'Production containers need HEALTHCHECK so orchestrators can detect if the app is actually healthy, not just running.',
+      impact: 'Unreliable rollouts, no auto-healing',
+      fix: 'Add HEALTHCHECK with curl/wget against a health endpoint before CMD/ENTRYPOINT'
+    },
+    {
+      id: 'dockerfile/run-as-root',
+      severity: 'High',
+      title: 'Container Runs as Root',
+      description: 'Running as root gives processes full system privileges, violating the principle of least privilege.',
+      impact: 'Security risk, compliance failures',
+      fix: 'Create non-root user, use USER instruction before CMD'
+    },
+    {
+      id: 'dockerfile/copying-secrets',
+      severity: 'High',
+      title: 'Secrets Copied Into Image',
+      description: 'Secrets copied into images remain in layer history even if deleted later.',
+      impact: 'Credential leaks, security breaches',
+      fix: 'Use BuildKit --mount=type=secret instead of COPY for sensitive files'
+    },
+    {
+      id: 'dockerfile/apt-no-recommends',
+      severity: 'Medium',
+      title: 'apt-get Without --no-install-recommends',
+      description: 'Installing packages without --no-install-recommends pulls in unnecessary dependencies, bloating the image.',
+      impact: '50-200MB larger images, increased attack surface',
+      fix: 'Add --no-install-recommends to all apt-get install commands'
+    },
+    {
+      id: 'dockerfile/wget-curl-checksum',
+      severity: 'Medium',
+      title: 'Downloads Without Checksum Verification',
+      description: 'Downloading files without verifying checksums opens the door to supply chain attacks.',
+      impact: 'Supply chain attacks, corrupted binaries',
+      fix: 'Verify all downloads with sha256sum'
     },
     {
       id: 'dockerfile/missing-cache-mounts',
@@ -53,7 +85,7 @@ const RulesShowcase = () => {
             Comprehensive Coverage
           </h2>
           <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-            12+ intelligent rules covering all Docker caching anti-patterns
+            14+ intelligent rules covering Docker caching, security, and production-readiness anti-patterns
           </p>
         </motion.div>
 
@@ -83,7 +115,7 @@ const RulesShowcase = () => {
                   </div>
                 </div>
               </div>
-              
+
               <div className="mt-6 pt-6 border-t border-gray-200">
                 <span className="text-sm text-gray-500">Impact: {rule.impact}</span>
               </div>
