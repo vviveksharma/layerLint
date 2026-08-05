@@ -38,15 +38,21 @@ func (r BuildWithoutCacheMount) Check(file string, instructions []models.Instruc
 
 func isCacheableRun(args string) bool {
 	patterns := []string{
-		"RUN go build",
-		"RUN go test",
-		"RUN go mod download",
-		"RUN npm ci",
-		"RUN npm install",
-		"RUN pnpm install",
-		"RUN yarn install",
-		"RUN pip install",
-		"RUN poetry install",
+		"go build",
+		"go test",
+		"go mod download",
+		"npm ci",
+		"npm install",
+		"pnpm install",
+		"yarn install",
+		"pip install",
+		"poetry install",
+		"bundle install",
+		"cargo build",
+		"mvn package",
+		"mvn install",
+		"gradle build",
+		"composer install",
 	}
 
 	for _, pattern := range patterns {

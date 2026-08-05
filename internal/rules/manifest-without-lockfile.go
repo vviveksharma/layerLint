@@ -17,8 +17,14 @@ func (r ManifestWithoutLockfile) Check(file string, instructions []models.Instru
 	copiedFiles := map[string]bool{}
 
 	for _, ins := range instructions {
+
+		if ins.Command == "FROM" {
+			copiedFiles = map[string]bool{}
+			continue
+		}
+
 		if isCopyOrAdd(ins.Command) {
-			for _, copied := range extractCopiedFiles(ins.Args) {
+			for _, copied := range extractSourceFiles(ins.Args) {
 				copiedFiles[copied] = true
 			}
 		}
@@ -27,50 +33,62 @@ func (r ManifestWithoutLockfile) Check(file string, instructions []models.Instru
 			continue
 		}
 
-		if isNpmCI(ins.Args) {
+		if strings.Contains(ins.Args, "npm ci") {
 			if copiedFiles["package.json"] && !copiedFiles["package-lock.json"] {
 				findings = append(findings, models.Finding{
-					RuleID:     r.ID(),
-					Severity:   "high",
-					File:       file,
-					Line:       ins.Line,
-					Title:      "npm ci runs without package-lock.json",
-					Message:    "npm ci should run after both package.json and package-lock.json are copied for reproducible installs and better cache reuse.",
-					Suggestion: "Copy package.json and package-lock.json before running npm ci.",
+					RuleID:		r.ID(),
+					Severity:	"high",
+					File:		file,
+					Line:		ins.Line,
+					Title:		"npm ci runs without package-lock.json",
+					Message:	"npm ci should run after both package.json and package-lock.json are copied for reproducible installs and better cache reuse.",
+					Suggestion:	"Copy package.json and package-lock.json before running npm ci.",
 				})
 			}
 		}
 
-		if isGoModDownload(ins.Args) {
+		if strings.Contains(ins.Args, "go mod download") {
 			if copiedFiles["go.mod"] && !copiedFiles["go.sum"] {
 				findings = append(findings, models.Finding{
-					RuleID:     r.ID(),
-					Severity:   "medium",
-					File:       file,
-					Line:       ins.Line,
-					Title:      "go mod download runs without go.sum",
-					Message:    "go mod download should usually run after both go.mod and go.sum are copied to improve cache reuse and dependency correctness.",
-					Suggestion: "Copy go.mod and go.sum before running go mod download.",
+					RuleID:		r.ID(),
+					Severity:	"medium",
+					File:		file,
+					Line:		ins.Line,
+					Title:		"go mod download runs without go.sum",
+					Message:	"go mod download should usually run after both go.mod and go.sum are copied to improve cache reuse and dependency correctness.",
+					Suggestion:	"Copy go.mod and go.sum before running go mod download.",
+				})
+			}
+		}
+
+		if strings.Contains(ins.Args, "yarn install") {
+			if copiedFiles["package.json"] && !copiedFiles["yarn.lock"] {
+				findings = append(findings, models.Finding{
+					RuleID:		r.ID(),
+					Severity:	"high",
+					File:		file,
+					Line:		ins.Line,
+					Title:		"yarn install runs without yarn.lock",
+					Message:	"yarn install should run after both package.json and yarn.lock are copied for reproducible installs.",
+					Suggestion:	"Copy package.json and yarn.lock before running yarn install.",
+				})
+			}
+		}
+
+		if strings.Contains(ins.Args, "pnpm install") {
+			if copiedFiles["package.json"] && !copiedFiles["pnpm-lock.yaml"] {
+				findings = append(findings, models.Finding{
+					RuleID:		r.ID(),
+					Severity:	"high",
+					File:		file,
+					Line:		ins.Line,
+					Title:		"pnpm install runs without pnpm-lock.yaml",
+					Message:	"pnpm install should run after both package.json and pnpm-lock.yaml are copied for reproducible installs.",
+					Suggestion:	"Copy package.json and pnpm-lock.yaml before running pnpm install.",
 				})
 			}
 		}
 	}
 
 	return findings
-}
-
-func isNpmCI(args string) bool {
-	return strings.Contains(args, "npm ci")
-}
-
-func isGoModDownload(args string) bool {
-	return strings.Contains(args, "go mod download")
-}
-
-func extractCopiedFiles(args string) []string {
-	fields := strings.Fields(args)
-	if len(fields) < 3 {
-		return nil
-	}
-	return fields[1 : len(fields)-1]
 }
