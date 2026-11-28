@@ -22,7 +22,7 @@ const Hero = () => {
           <p className="text-xl md:text-2xl text-gray-600 max-w-3xl mx-auto mb-12 leading-relaxed font-light">
             Static analysis that identifies Docker layer caching anti-patterns.
             <br />
-            Speed up CI/CD pipelines by 10x with intelligent optimization.
+            Find Dockerfile layer-cache mistakes before they slow CI.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center mb-20">
@@ -52,7 +52,7 @@ const Hero = () => {
 
           <div className="grid grid-cols-3 gap-8 max-w-2xl mx-auto pt-8 border-t border-gray-200">
             {[
-              { value: '10x', label: 'Faster Builds' },
+              { value: 'CI', label: 'Ready Gates' },
               { value: '98%', label: 'Cache Hit Rate' },
               { value: '12+', label: 'Detection Rules' },
             ].map((stat, idx) => (

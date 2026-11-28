@@ -7,5 +7,8 @@ export default defineConfig({
   server: {
     port: 3000,
     hmr: false
+  },
+  ssr: {
+    noExternal: ['react-helmet-async', 'react-router', 'react-router-dom']
   }
 })

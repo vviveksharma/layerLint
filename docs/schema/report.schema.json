@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://layerlint.in/schema/report.schema.json",
+  "title": "LayerLint JSON Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "tool", "findings", "summary"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "Report schema version"
+    },
+    "tool": {
+      "type": "string",
+      "const": "LayerLint"
+    },
+    "version": {
+      "type": "string",
+      "description": "LayerLint binary version"
+    },
+    "findings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "summary": { "$ref": "#/$defs/summary" }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "severity", "file", "line", "title", "message", "suggestion"],
+      "properties": {
+        "rule_id": { "type": "string", "minLength": 1 },
+        "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+        "file": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 0 },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "suggestion": { "type": "string" }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "by_severity"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "by_severity": {
+          "type": "object",
+          "propertyNames": { "enum": ["low", "medium", "high"] },
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

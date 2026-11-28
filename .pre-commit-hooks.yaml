@@ -1,0 +1,8 @@
+- id: layerlint
+  name: LayerLint
+  description: Lint Dockerfiles for layer-cache anti-patterns
+  entry: layerlint scan
+  language: golang
+  types: [dockerfile]
+  pass_filenames: true
+  require_serial: false

@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { FiArrowLeft, FiArrowRight, FiSearch, FiAlertCircle, FiAlertTriangle, FiInfo, FiMenu, FiX, FiGithub } from 'react-icons/fi'
 import Footer from '../components/Footer'
+import SEO from '../components/SEO'
+import { rules as catalogRules } from '../data/rules'
 
 const rules = [
   {
@@ -11,8 +13,8 @@ const rules = [
     severity: 'high',
     category: 'Layer Caching',
     description: 'Copying application code before installing dependencies breaks Docker layer caching. When you change any file in your app, Docker rebuilds all layers including dependency installation.',
-    problem: 'Every code change forces complete dependency reinstallation, even if package.json/requirements.txt/go.mod hasn\'t changed. This multiplies build times by 10-50x for large projects.',
-    impact: '45 seconds wasted per build x 50 builds/day = 37.5 minutes of developer time lost daily',
+    problem: 'Every code change forces complete dependency reinstallation, even if package.json/requirements.txt/go.mod hasn\'t changed. That often forces dependency reinstalls even when manifests did not change.',
+    impact: 'Slower CI feedback loops whenever application code changes',
     badExample: `FROM node:20-alpine
 
 COPY . /app
@@ -112,7 +114,7 @@ CMD ["node", "server.js"]`,
     category: 'Build Optimization',
     description: 'Without .dockerignore, Docker copies all files (including node_modules, .git, build artifacts) into build context, bloating build times and potentially including sensitive files.',
     problem: 'Every build uploads gigabytes of unnecessary files. Build context size directly impacts build speed. Large contexts also increase cache invalidation frequency.',
-    impact: '5-10x slower builds, cache pollution, accidental secret exposure',
+    impact: 'Slower builds, larger contexts, and higher risk of copying secrets',
     badExample: `COPY . /app
 
 Context: 2.3 GB transferred, 45s upload time`,
@@ -311,6 +313,22 @@ function Docs() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <SEO
+        title="LayerLint Docs — Dockerfile linter rules"
+        description="Reference for LayerLint Dockerfile rules: layer cache anti-patterns, severity, examples, and CLI commands."
+        path="/docs"
+      />
+      <div className="bg-white border-b border-gray-200 px-4 py-3 text-sm text-gray-600">
+        Per-rule pages:{' '}
+        {catalogRules.map((r, i) => (
+          <span key={r.id}>
+            {i > 0 ? ' · ' : ''}
+            <Link className="underline hover:text-gray-900" to={`/rules/${r.id}`}>
+              {r.id}
+            </Link>
+          </span>
+        ))}
+      </div>
       <nav className="bg-white border-b border-gray-200 sticky top-0 z-40 backdrop-blur-sm bg-white/95">
         <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">

@@ -3,6 +3,10 @@
 
 version: 2
 
+# Keep archive names stable across docs, install.sh, action.yml, and the website:
+# layerlint_<version>_<Os>_<Arch>.tar.gz|zip  e.g. layerlint_1.0.0_Linux_x86_64.tar.gz
+project_name: layerlint
+
 before:
   hooks:
     - go mod tidy
@@ -34,7 +38,7 @@ builds:
 
 archives:
   - id: layerlint-archive
-    format: tar.gz
+    formats: [tar.gz]
     name_template: >-
       {{ .ProjectName }}_
       {{- .Version }}_
@@ -44,7 +48,7 @@ archives:
       {{- else }}{{ .Arch }}{{ end }}
     format_overrides:
       - goos: windows
-        format: zip
+        formats: [zip]
     files:
       - README.md
       - LICENSE*
@@ -89,48 +93,65 @@ release:
   name_template: "v{{.Version}}"
   header: |
     ## LayerLint v{{.Version}}
-    
-    Docker layer caching optimization tool - Speed up your CI/CD builds by 10x!
-    
+
+    Catches Dockerfile layer caching issues that slow down your builds.
+
     ### Installation
-    
+
     #### Linux / macOS
     ```bash
     # AMD64
     curl -sSL https://github.com/vviveksharma/layerLint/releases/download/v{{.Version}}/layerlint_{{.Version}}_Linux_x86_64.tar.gz | tar xz
     sudo mv layerlint /usr/local/bin/
-    
+
     # ARM64
     curl -sSL https://github.com/vviveksharma/layerLint/releases/download/v{{.Version}}/layerlint_{{.Version}}_Linux_arm64.tar.gz | tar xz
     sudo mv layerlint /usr/local/bin/
     ```
-    
+
+    Or use the install script (checksum-verified):
+    ```bash
+    curl -sSL https://raw.githubusercontent.com/vviveksharma/layerLint/main/install.sh | sh
+    ```
+
     #### Windows
     Download the ZIP file for your architecture and extract `layerlint.exe` to a directory in your PATH.
-    
+
+    ### License
+    MIT — see LICENSE
+
     ### What's Changed
   footer: |
     **Full Changelog**: https://github.com/vviveksharma/layerLint/compare/{{.PreviousTag}}...v{{.Version}}
 
-# Homebrew tap (optional - for future)
-# brews:
-#   - name: layerlint
-#     repository:
-#       owner: vviveksharma
-#       name: homebrew-tap
-#     description: "Static analysis tool for Docker layer caching optimization"
-#     homepage: "https://github.com/vviveksharma/layerLint"
-#     license: "MIT"
+homebrew_casks:
+  - name: layerlint
+    repository:
+      owner: vviveksharma
+      name: homebrew-tap
+    homepage: "https://layerlint.in"
+    description: "Dockerfile linter for Docker layer caching anti-patterns"
+    license: "MIT"
+    binaries:
+      - layerlint
+    # Unsigned binary: clear quarantine on macOS after install.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/layerlint"]
+          end
 
-# Docker images (optional)
-# dockers:
-#   - image_templates:
-#       - "ghcr.io/vviveksharma/layerlint:{{ .Version }}"
-#       - "ghcr.io/vviveksharma/layerlint:latest"
-#     dockerfile: Dockerfile
-#     build_flag_templates:
-#       - "--pull"
-#       - "--label=org.opencontainers.image.created={{.Date}}"
-#       - "--label=org.opencontainers.image.title={{.ProjectName}}"
-#       - "--label=org.opencontainers.image.revision={{.FullCommit}}"
-#       - "--label=org.opencontainers.image.version={{.Version}}"
+dockers_v2:
+  - images:
+      - "ghcr.io/vviveksharma/layerlint"
+    tags:
+      - "{{ .Version }}"
+      - "latest"
+    dockerfile: Dockerfile.goreleaser
+    labels:
+      "org.opencontainers.image.title": "layerlint"
+      "org.opencontainers.image.created": "{{.Date}}"
+      "org.opencontainers.image.revision": "{{.FullCommit}}"
+      "org.opencontainers.image.version": "{{.Version}}"
+      "org.opencontainers.image.source": "https://github.com/vviveksharma/layerLint"

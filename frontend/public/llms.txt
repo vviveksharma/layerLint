@@ -1,0 +1,32 @@
+# LayerLint
+
+> Dockerfile linter focused on Docker layer cache anti-patterns.
+
+LayerLint is a Go CLI and GitHub Action that finds Dockerfile issues that break layer caching, hurt reproducibility, or weaken image security.
+
+## Docs
+- https://layerlint.in/docs
+- https://layerlint.in/docs/rules.md
+- https://layerlint.in/docs/ci-cd-integration.md
+- https://layerlint.in/docs/report-generation.md
+- https://layerlint.in/docs/schema/report.schema.json
+
+## Rules
+- https://layerlint.in/rules/broad-copy-before-deps (dockerfile/broad-copy-before-deps)
+- https://layerlint.in/rules/manifest-without-lockfile (dockerfile/manifest-without-lockfile)
+- https://layerlint.in/rules/unpinned-base-image-tag (dockerfile/unpinned-base-image-tag)
+- https://layerlint.in/rules/copying-secrets-into-image (dockerfile/copying-secrets-into-image)
+- https://layerlint.in/rules/run-as-root (dockerfile/run-as-root)
+- https://layerlint.in/rules/missing-dockerignore (dockerfile/missing-dockerignore)
+- https://layerlint.in/rules/build-without-cache-mount (dockerfile/build-without-cache-mount)
+- https://layerlint.in/rules/apt-update-without-install (dockerfile/apt-update-without-install)
+- https://layerlint.in/rules/multiple-broad-copies (dockerfile/multiple-broad-copies)
+- https://layerlint.in/rules/redundant-dependency-install (dockerfile/redundant-dependency-install)
+- https://layerlint.in/rules/add-instead-of-copy (dockerfile/add-instead-of-copy)
+- https://layerlint.in/rules/wget-curl-without-checksum (dockerfile/wget-curl-without-checksum)
+- https://layerlint.in/rules/missing-healthcheck (dockerfile/missing-healthcheck)
+
+## Install
+- https://layerlint.in/download
+- https://github.com/vviveksharma/layerLint
+- go install github.com/vviveksharma/layerLint/cmd/layerlint@latest

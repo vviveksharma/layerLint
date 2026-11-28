@@ -1,18 +1,24 @@
-FROM golang:1.26.5-alpine
+# Multi-stage build for LayerLint CLI
+FROM golang:1.27.3-alpine AS builder
 
-WORKDIR /app
+WORKDIR /src
 
-COPY go.mod ./
+RUN apk add --no-cache git ca-certificates
+
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
+
 COPY . .
 
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go build -o layerlint ./cmd/layerlint
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/layerlint ./cmd/layerlint
 
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
-USER appuser
+FROM gcr.io/distroless/static-debian12:nonroot
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8080/health || exit 1
+COPY --from=builder /out/layerlint /usr/local/bin/layerlint
 
-ENTRYPOINT ["/app/layerlint"]
+USER nonroot:nonroot
+
+ENTRYPOINT ["layerlint"]
