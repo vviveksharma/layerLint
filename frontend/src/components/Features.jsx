@@ -19,7 +19,7 @@ const Features = () => {
     },
     {
       icon: FiTrendingUp,
-      title: '10x Faster Builds',
+      title: 'Faster Feedback in CI',
       description: 'Optimize layer caching to dramatically reduce CI/CD build times.'
     },
     {

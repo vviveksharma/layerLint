@@ -32,7 +32,7 @@ const Footer = () => {
               <h2 className="text-3xl font-serif text-gray-900 mb-4">LayerLint</h2>
               <p className="text-gray-600 mb-6 leading-relaxed text-lg">
                 Static analysis tool for Docker layer caching optimization. 
-                Speed up CI/CD pipelines by up to 10x.
+                Static analysis for Docker layer caching anti-patterns.
               </p>
               
               <div className="flex items-center gap-4 mb-8">

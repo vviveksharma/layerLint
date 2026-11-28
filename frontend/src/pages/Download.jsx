@@ -5,6 +5,7 @@ import { SiApple, SiLinux } from 'react-icons/si';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
+import SEO from '../components/SEO';
 
 const Download = () => {
   const [selectedOS, setSelectedOS] = useState('Darwin');
@@ -14,6 +15,7 @@ const Download = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     fetch('https://api.github.com/repos/vviveksharma/layerLint/releases')
       .then(res => res.json())
       .then(data => {
@@ -33,10 +35,10 @@ const Download = () => {
   }, []);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     const userAgent = window.navigator.userAgent.toLowerCase();
     if (userAgent.includes('mac')) {
       setSelectedOS('Darwin');
-      const isMacARM = userAgent.includes('arm') || navigator.platform === 'MacIntel';
       setSelectedArch('arm64');
     } else if (userAgent.includes('linux')) {
       setSelectedOS('Linux');
@@ -60,7 +62,8 @@ const Download = () => {
     if (release && release.assets) {
       const ext = selectedOS === 'Windows' ? 'zip' : 'tar.gz';
       const version = selectedVersion.replace('v', '');
-      const assetName = `layerLint_${version}_${selectedOS}_${selectedArch}.${ext}`;
+      // Asset naming: layerlint_<version>_<Os>_<Arch>.tar.gz|zip
+      const assetName = `layerlint_${version}_${selectedOS}_${selectedArch}.${ext}`;
       const asset = release.assets.find(a => a.name === assetName);
       
       if (asset?.browser_download_url) {
@@ -70,7 +73,7 @@ const Download = () => {
     
     const version = selectedVersion.replace('v', '');
     const ext = selectedOS === 'Windows' ? 'zip' : 'tar.gz';
-    return `https://github.com/vviveksharma/layerLint/releases/download/${selectedVersion}/layerLint_${version}_${selectedOS}_${selectedArch}.${ext}`;
+    return `https://github.com/vviveksharma/layerLint/releases/download/${selectedVersion}/layerlint_${version}_${selectedOS}_${selectedArch}.${ext}`;
   };
 
   const handleDownload = () => {
@@ -90,6 +93,11 @@ sudo mv layerlint /usr/local/bin/`;
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <SEO
+        title="Download LayerLint"
+        description="Download the Dockerfile linter for Linux, macOS, and Windows. Install script and GitHub releases."
+        path="/download"
+      />
       <Navbar />
       
       <div className="pt-32 pb-20 px-6">

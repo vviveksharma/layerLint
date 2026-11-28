@@ -28,22 +28,26 @@ For scripts and tooling:
 layerlint scan --dockerfile Dockerfile --format json --output report.json
 ```
 
-Structure:
+Stable schema (`docs/schema/report.schema.json`):
 ```json
 {
+  "schema_version": "1.0.0",
+  "tool": "LayerLint",
+  "version": "1.0.0",
   "findings": [
     {
-      "ruleId": "dockerfile/broad-copy-before-deps",
+      "rule_id": "dockerfile/broad-copy-before-deps",
       "severity": "high",
       "file": "Dockerfile",
       "line": 4,
+      "title": "Dependency install runs after broad source copy",
       "message": "...",
       "suggestion": "..."
     }
   ],
   "summary": {
     "total": 3,
-    "bySeverity": {
+    "by_severity": {
       "high": 1,
       "medium": 1,
       "low": 1

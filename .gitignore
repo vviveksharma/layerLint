@@ -2,9 +2,24 @@
 /layerlint
 /guides
 
+# macOS
+.DS_Store
+**/.DS_Store
+
 # Test reports and generated output files
 *-report.sarif
 *-report.json
 *-report.html
 test-report.*
 reports/
+
+# Build / local
+/dist/
+/bin/
+*.exe
+coverage.out
+coverage.html
+
+# Frontend
+frontend/node_modules/
+frontend/dist/

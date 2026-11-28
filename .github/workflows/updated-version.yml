@@ -1,0 +1,40 @@
+name: Update Version File & Create PR
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update-version-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update version in file
+        env:
+          # Strips a leading 'v' if your tag is 'v1.2.0' and you want '1.2.0'. 
+          # Use ${{ github.event.release.tag_name }} directly if you want the 'v' included.
+          VERSION: ${{ github.event.release.tag_name }}
+        run: |
+          # OPTION A: Overwrite the entire file with just the version string
+          echo "$VERSION" > path/to/your/version.txt
+
+          # OPTION B: Replace a specific line/key inside a config file (e.g., Go constant, YAML, or JSON)
+          # sed -i "s/^version = .*/version = \"$VERSION\"/" path/to/your/config.toml
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore: update version to ${{ github.event.release.tag_name }}"
+          branch: bump-version-${{ github.event.release.tag_name }}
+          base: main
+          title: "chore: update version to ${{ github.event.release.tag_name }}"
+          body: |
+            Automated version bump for release `${{ github.event.release.tag_name }}`.
+          delete-branch: true

@@ -4,7 +4,7 @@ How to run LayerLint in your pipeline.
 
 ## GitHub Actions
 
-Basic:
+Basic (composite action — checksum-verified binary install):
 ```yaml
 name: Lint
 on: [push, pull_request]
@@ -13,10 +13,28 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - uses: vviveksharma/layerLint@main
         with:
           dockerfile: ./Dockerfile
+          fail-on-severity: high
+```
+
+Scan every Dockerfile in the repo:
+```yaml
+- uses: vviveksharma/layerLint@main
+  with:
+    scan-all: true
+    fail-on-severity: high
+```
+
+Manual install (asset name: `layerlint_<version>_Linux_x86_64.tar.gz`):
+```yaml
+- name: Install LayerLint
+  run: |
+    VERSION=$(curl -fsSL https://api.github.com/repos/vviveksharma/layerLint/releases/latest | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\?\([^"]*\)".*/\1/p' | head -n 1)
+    curl -fsSL "https://github.com/vviveksharma/layerLint/releases/download/v${VERSION}/layerlint_${VERSION}_Linux_x86_64.tar.gz" | tar xz
+    sudo mv layerlint /usr/local/bin/
 ```
 
 Multiple Dockerfiles:
@@ -28,7 +46,7 @@ jobs:
       matrix:
         dockerfile: [Dockerfile, Dockerfile.prod, services/api/Dockerfile]
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       - uses: vviveksharma/layerLint@main
         with:
           dockerfile: ${{ matrix.dockerfile }}
@@ -128,9 +146,17 @@ pipelines:
           - layerlint scan --dockerfile Dockerfile
 ```
 
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Clean (no findings at/above `--fail-on-severity`) |
+| 1 | Findings at/above threshold |
+| 2 | Usage, parse, or runtime error |
+
 ## Fail on High Severity
 
-Most platforms - just check exit code. LayerLint exits 1 when it finds issues.
+Most platforms — just check the exit code.
 
 For more control, use JSON output and parse it:
 
@@ -144,14 +170,10 @@ layerlint scan --dockerfile Dockerfile --format json --output report.json
 ```yaml
 # .pre-commit-config.yaml
 repos:
-  - repo: local
+  - repo: https://github.com/vviveksharma/layerLint
+    rev: v1.0.1   # pin a release tag
     hooks:
       - id: layerlint
-        name: LayerLint
-        entry: layerlint scan --dockerfile
-        language: system
-        files: Dockerfile.*
-        pass_filenames: true
 ```
 
 ## Caching

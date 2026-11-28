@@ -1,0 +1,6 @@
+# Used by GoReleaser dockers_v2 (binary is under $TARGETPLATFORM/).
+FROM gcr.io/distroless/static-debian12:nonroot
+ARG TARGETPLATFORM
+COPY $TARGETPLATFORM/layerlint /usr/local/bin/layerlint
+USER nonroot:nonroot
+ENTRYPOINT ["layerlint"]

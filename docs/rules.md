@@ -241,17 +241,21 @@ Get the checksum from the official source, verify it.
 
 **Medium Severity**
 
-Production containers should tell orchestrators if they're healthy. Without `HEALTHCHECK`, Kubernetes and Docker can't tell if your app is actually serving traffic or just running but broken.
+Production services that expose a port should tell orchestrators if they're healthy. Without `HEALTHCHECK`, Kubernetes and Docker can't tell if your app is actually serving traffic or just running but broken.
+
+This rule only fires when the final stage has both a `CMD`/`ENTRYPOINT` and an `EXPOSE`. Pure CLI images without `EXPOSE` are skipped.
 
 Bad:
 ```dockerfile
 FROM node:18
+EXPOSE 8080
 CMD ["node", "server.js"]  # No way to check if it's working
 ```
 
 Good:
 ```dockerfile
 FROM node:18
+EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD curl -f http://localhost:8080/health || exit 1
 CMD ["node", "server.js"]

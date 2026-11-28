@@ -1,0 +1,37 @@
+name: Bump MCP Version on Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump-version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update version in mcpCmd
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          sed -i -E "s|(mcpserver\.RunStdio\(cmd\.Context\(\), \")[^\"]*(\"\))|\1${RELEASE_TAG}\2|" cmd/mcp.go
+
+      - name: Verify Go compiles
+        run: go build ./...
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore(mcp): bump server version to ${{ github.event.release.tag_name }}"
+          branch: bump-mcp-version-${{ github.event.release.tag_name }}
+          base: main
+          title: "chore(mcp): update version to ${{ github.event.release.tag_name }}"
+          body: |
+            Updates the hardcoded MCP server version passed to `mcpserver.RunStdio` to `${{ github.event.release.tag_name }}` following the latest release.
+          delete-branch: true

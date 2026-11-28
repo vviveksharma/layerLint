@@ -6,24 +6,135 @@ branding:
 
 inputs:
   dockerfile:
-    description: 'Path to Dockerfile to scan'
+    description: 'Path to a Dockerfile (or directory) to scan'
     required: false
     default: './Dockerfile'
   fail-on-severity:
-    description: 'Fail the action if findings of this severity or higher are found (low, medium, high)'
+    description: 'Fail if findings of this severity or higher are found (low, medium, high)'
     required: false
     default: 'high'
   scan-all:
-    description: 'Scan all Dockerfiles in the repository'
+    description: 'When true, recursively scan for Dockerfiles under the workspace'
     required: false
     default: 'false'
+  version:
+    description: 'Release tag to install (e.g. v1.0.1). Defaults to latest.'
+    required: false
+    default: 'latest'
 
 outputs:
   findings-count:
     description: 'Number of findings detected'
+    value: ${{ steps.scan.outputs.findings-count }}
   has-high-severity:
     description: 'Whether high severity findings were detected'
+    value: ${{ steps.scan.outputs.has-high-severity }}
 
 runs:
-  using: 'docker'
-  image: 'Dockerfile'
+  using: 'composite'
+  steps:
+    - name: Install LayerLint
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        REPO="vviveksharma/layerLint"
+        BIN_DIR="${RUNNER_TEMP}/layerlint-bin"
+        mkdir -p "$BIN_DIR"
+
+        OS="$(uname -s)"
+        ARCH="$(uname -m)"
+        case "$OS" in
+          Linux*) OS_NAME="Linux" ;;
+          Darwin*) OS_NAME="Darwin" ;;
+          MINGW*|MSYS*|CYGWIN*) OS_NAME="Windows" ;;
+          *) echo "Unsupported OS: $OS"; exit 1 ;;
+        esac
+        case "$ARCH" in
+          x86_64|amd64) ARCH_NAME="x86_64" ;;
+          aarch64|arm64) ARCH_NAME="arm64" ;;
+          *) echo "Unsupported arch: $ARCH"; exit 1 ;;
+        esac
+
+        if [ "$INPUT_VERSION" = "latest" ] || [ -z "$INPUT_VERSION" ]; then
+          TAG=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+        else
+          TAG="$INPUT_VERSION"
+        fi
+        if [ -z "$TAG" ]; then
+          echo "Failed to resolve LayerLint release tag" >&2
+          exit 1
+        fi
+        VERSION="${TAG#v}"
+
+        if [ "$OS_NAME" = "Windows" ]; then
+          EXT="zip"
+          BINARY="layerlint.exe"
+        else
+          EXT="tar.gz"
+          BINARY="layerlint"
+        fi
+
+        ASSET="layerlint_${VERSION}_${OS_NAME}_${ARCH_NAME}.${EXT}"
+        BASE="https://github.com/${REPO}/releases/download/${TAG}"
+        cd "$BIN_DIR"
+        curl -fsSL "${BASE}/${ASSET}" -o "$ASSET"
+        curl -fsSL "${BASE}/checksums.txt" -o checksums.txt
+
+        EXPECTED=$(awk -v f="$ASSET" '$2 == f { print $1; exit }' checksums.txt)
+        if [ -z "$EXPECTED" ]; then
+          echo "No checksum entry for ${ASSET}" >&2
+          exit 1
+        fi
+        ACTUAL=$(sha256sum "$ASSET" | awk '{ print $1 }')
+        if [ "$ACTUAL" != "$EXPECTED" ]; then
+          echo "Checksum mismatch for ${ASSET}" >&2
+          echo "  expected: ${EXPECTED}" >&2
+          echo "  actual:   ${ACTUAL}" >&2
+          exit 1
+        fi
+
+        if [ "$EXT" = "tar.gz" ]; then
+          tar xzf "$ASSET"
+        else
+          unzip -q "$ASSET"
+        fi
+        chmod +x "$BINARY"
+        echo "$BIN_DIR" >> "$GITHUB_PATH"
+        echo "Installed LayerLint ${TAG}"
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        INPUT_DOCKERFILE: ${{ inputs.dockerfile }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on-severity }}
+        INPUT_SCAN_ALL: ${{ inputs.scan-all }}
+      run: |
+        set -euo pipefail
+        REPORT="${RUNNER_TEMP}/layerlint-report.json"
+
+        if [ "$INPUT_SCAN_ALL" = "true" ]; then
+          TARGET="."
+        else
+          TARGET="$INPUT_DOCKERFILE"
+        fi
+
+        set +e
+        layerlint scan "$TARGET" --format json --output "$REPORT" --fail-on-severity "$INPUT_FAIL_ON"
+        EXIT_CODE=$?
+        set -e
+
+        if [ ! -f "$REPORT" ]; then
+          echo "Scan did not produce a JSON report" >&2
+          exit "$EXIT_CODE"
+        fi
+
+        COUNT=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("summary",{}).get("total", len(d.get("findings",[]))))' "$REPORT")
+        HAS_HIGH=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); s=d.get("summary",{}).get("by_severity",{}); print("true" if int(s.get("high",0))>0 else "false")' "$REPORT")
+
+        echo "findings-count=${COUNT}" >> "$GITHUB_OUTPUT"
+        echo "has-high-severity=${HAS_HIGH}" >> "$GITHUB_OUTPUT"
+        echo "Findings: ${COUNT} (high severity: ${HAS_HIGH})"
+        exit "$EXIT_CODE"

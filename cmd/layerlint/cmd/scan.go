@@ -1,10 +1,11 @@
 package cmd
 
 import (
-	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/vviveksharma/layerLint/internal/discover"
 	"github.com/vviveksharma/layerLint/internal/dockerfile"
 	"github.com/vviveksharma/layerLint/internal/models"
 	"github.com/vviveksharma/layerLint/internal/report"
@@ -13,67 +14,85 @@ import (
 
 var (
 	dockerfilePath string
+	dockerfileSet  bool
 	outputFormat   string
 	outputPath     string
 	failOnSeverity string
 )
 
 var scanCmd = &cobra.Command{
-	Use:   "scan",
+	Use:   "scan [path ...]",
 	Short: "Scan Dockerfiles for build cache issues",
 	Long: `Scan Dockerfiles for layer caching anti-patterns.
 
+Paths may be files or directories. Directories are searched recursively for
+Dockerfile, Dockerfile.*, and *.dockerfile (skipping .git, node_modules, vendor).
+
 Supports multiple output formats:
   - text (default): Human-readable output
-  - json: Machine-readable JSON format
+  - json: Machine-readable JSON format (see docs/schema/report.schema.json)
   - sarif: SARIF format for GitHub Security integration
-  - html: HTML report for sharing`,
-	Example: `  # Basic scan with text output
+  - html: HTML report for sharing
+
+Exit codes:
+  0  no findings at/above --fail-on-severity
+  1  findings at/above threshold
+  2  usage, parse, or runtime error`,
+	Example: `  # Scan the current directory recursively
+  layerlint scan .
+
+  # Scan specific files
+  layerlint scan Dockerfile Dockerfile.prod
+
+  # Backwards-compatible flag
   layerlint scan --dockerfile Dockerfile
 
-  # Generate JSON report
-  layerlint scan --dockerfile Dockerfile --format json
-
-  # Save report to file
-  layerlint scan --dockerfile Dockerfile --format json --output report.json
-
-  # Generate HTML report
-  layerlint scan --dockerfile Dockerfile --format html --output report.html
-
-  # SARIF for GitHub Security
-  layerlint scan --dockerfile Dockerfile --format sarif --output results.sarif`,
+  # JSON report
+  layerlint scan . --format json --output report.json`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if dockerfilePath == "" {
-			return errors.New("Dockerfile path can't be empty")
-		}
-
-		// Parse the Dockerfile
-		instructions, err := dockerfile.Parse(dockerfilePath)
+		targets, err := collectTargets(args)
 		if err != nil {
-			return fmt.Errorf("failed to parse Dockerfile: %w", err)
+			return exitErr(err.Error())
 		}
 
-		// Scan the Dockerfile
-		findings := scanner.ScanDockerfile(dockerfilePath, instructions)
+		var allFindings []models.Finding
+		for _, target := range targets {
+			instructions, err := dockerfile.Parse(target)
+			if err != nil {
+				return exitErr(fmt.Sprintf("failed to parse %s: %v", target, err))
+			}
+			allFindings = append(allFindings, scanner.ScanDockerfile(target, instructions)...)
+		}
 
-		// Parse output format
 		format, err := report.ParseFormat(outputFormat)
 		if err != nil {
-			return err
+			return exitErr(err.Error())
 		}
 
-		// Generate report in the specified format
-		if err := report.Generate(findings, format, outputPath); err != nil {
-			return fmt.Errorf("failed to generate report: %w", err)
+		if err := report.Generate(allFindings, format, outputPath); err != nil {
+			return exitErr(fmt.Sprintf("failed to generate report: %v", err))
 		}
 
-		// Exit with error code based on severity threshold (for CI/CD)
-		if shouldFail(findings, failOnSeverity) {
-			return fmt.Errorf("found issues at or above '%s' severity", failOnSeverity)
+		if shouldFail(allFindings, failOnSeverity) {
+			return exitFindings(fmt.Sprintf("found issues at or above %q severity", failOnSeverity))
 		}
-
 		return nil
 	},
+}
+
+func collectTargets(args []string) ([]string, error) {
+	var paths []string
+	paths = append(paths, args...)
+	if dockerfileSet || (len(args) == 0 && dockerfilePath != "") {
+		// Keep --dockerfile working; when no args, default path still applies.
+		if dockerfilePath != "" {
+			paths = append(paths, dockerfilePath)
+		}
+	}
+	if len(paths) == 0 {
+		return nil, fmt.Errorf("provide a path or --dockerfile")
+	}
+	return discover.ResolveTargets(paths)
 }
 
 func shouldFail(findings []models.Finding, threshold string) bool {
@@ -87,19 +106,15 @@ func shouldFail(findings []models.Finding, threshold string) bool {
 		"high":   3,
 	}
 
-	thresholdLevel := severityLevels[threshold]
-
-	for _, f := range findings {
-		if severityLevels[f.Severity] >= thresholdLevel {
-			return true
-		}
+	threshold = strings.ToLower(threshold)
+	thresholdLevel, ok := severityLevels[threshold]
+	if !ok {
+		// Unknown threshold: treat as medium.
+		thresholdLevel = 2
 	}
-	return false
-}
 
-func hasHighSeverity(findings []models.Finding) bool {
 	for _, f := range findings {
-		if f.Severity == "high" {
+		if severityLevels[strings.ToLower(f.Severity)] >= thresholdLevel {
 			return true
 		}
 	}
@@ -107,9 +122,11 @@ func hasHighSeverity(findings []models.Finding) bool {
 }
 
 func init() {
-	scanCmd.Flags().StringVar(&dockerfilePath, "dockerfile", "Dockerfile", "Path to Dockerfile")
+	scanCmd.Flags().StringVar(&dockerfilePath, "dockerfile", "Dockerfile", "Path to Dockerfile (backwards compatible; prefer positional paths)")
 	scanCmd.Flags().StringVarP(&outputFormat, "format", "f", "text", "Output format (text, json, sarif, html)")
 	scanCmd.Flags().StringVarP(&outputPath, "output", "o", "", "Output file path (default: stdout)")
 	scanCmd.Flags().StringVar(&failOnSeverity, "fail-on-severity", "medium", "Fail if issues at or above this severity are found (low, medium, high)")
-	scanCmd.MarkFlagRequired("dockerfile")
+	scanCmd.PreRun = func(cmd *cobra.Command, args []string) {
+		dockerfileSet = cmd.Flags().Changed("dockerfile")
+	}
 }

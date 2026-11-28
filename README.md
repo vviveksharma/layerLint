@@ -1,253 +1,158 @@
 # LayerLint
 
+[![Release](https://img.shields.io/github/v/release/vviveksharma/layerLint)](https://github.com/vviveksharma/layerLint/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Go Report Card](https://goreportcard.com/badge/github.com/vviveksharma/layerLint)](https://goreportcard.com/report/github.com/vviveksharma/layerLint)
+[![CI](https://github.com/vviveksharma/layerLint/actions/workflows/verify.yml/badge.svg)](https://github.com/vviveksharma/layerLint/actions/workflows/verify.yml)
+
+Dockerfile linter that finds layer-cache anti-patterns before they slow your CI builds.
+
 ![alt text](readme.png)
 
-Catches Dockerfile layer caching issues that slow down your builds.
+## Quickstart
 
-## What
-
-Changed one line of code and Docker rebuilt everything? Probably something in your Dockerfile breaking the layer cache. This tool finds those issues.
-
-It checks for stuff like:
-- Copying everything before `npm install` (so every code change reinstalls packages)
-- Using `FROM node:latest` (reproducibility nightmare)
-- Running as root (security issue)
-- Missing `.dockerignore` (slow builds, leaks secrets)
-
-Takes a second to run, tells you exactly what's broken and how to fix it.
-
-## Install
-
-**Quick:**
 ```bash
+go install github.com/vviveksharma/layerLint/cmd/layerlint@latest
+layerlint scan .
+```
+
+Sample output:
+
+```
+HIGH Dockerfile:4
+Dependency install runs after broad source copy
+
+This dependency step runs after a broad COPY/ADD, so source changes can invalidate the dependency cache.
+
+Suggestion:
+Copy dependency manifests first, install dependencies, then copy the rest of the source.
+```
+
+Other install options:
+
+```bash
+# Checksum-verified install script (Linux/macOS)
 curl -sSL https://raw.githubusercontent.com/vviveksharma/layerLint/main/install.sh | sh
+
+# From a release archive (asset name: layerlint_<version>_<Os>_<Arch>.tar.gz|zip)
+# Example: layerlint_1.0.0_Linux_x86_64.tar.gz
 ```
 
-**Manual:** Grab a binary from [releases](https://github.com/vviveksharma/layerLint/releases) or build it:
-```bash
-git clone https://github.com/vviveksharma/layerLint
-cd layerLint
-make generate-build
-```
+Website: [https://layerlint.in](https://layerlint.in)
 
-## CLI Usage
+## What it checks
 
-### Setting Up After Download
-
-**macOS/Linux (.tar.gz):**
-
-1. Extract the downloaded file:
-```bash
-tar -xzf layerLint_*.tar.gz
-```
-
-2. Make it executable:
-```bash
-chmod +x layerlint
-```
-
-3. **Option A - Install globally (recommended):**
-```bash
-# Move to system PATH
-sudo mv layerlint /usr/local/bin/
-
-# Or create a symlink (keeps original location)
-sudo ln -s $(pwd)/layerlint /usr/local/bin/layerlint
-```
-
-Now use anywhere:
-```bash
-layerlint scan --dockerfile Dockerfile
-```
-
-4. **Option B - Run from current directory:**
-```bash
-./layerlint scan --dockerfile Dockerfile
-```
-
-**Windows (.zip):**
-
-1. Extract the zip file (Right-click → Extract All)
-
-2. **Option A - Add to PATH:**
-   - Move `layerlint.exe` to `C:\Program Files\LayerLint\`
-   - Add to system PATH:
-     - Search "Environment Variables" in Start menu
-     - Edit "Path" variable
-     - Add `C:\Program Files\LayerLint\`
-   - Restart terminal and use anywhere: `layerlint scan --dockerfile Dockerfile`
-
-3. **Option B - Run from current directory:**
-```cmd
-layerlint.exe scan --dockerfile Dockerfile
-```
-
-**Verify Installation:**
-```bash
-layerlint --version
-layerlint scan --help
-```
+- Copying everything before `npm install` / `go mod download` (cache bust)
+- Using `FROM node:latest` (non-reproducible)
+- Running as root
+- Missing `.dockerignore`
+- And more — see [docs/rules.md](docs/rules.md) or `layerlint rules list`
 
 ## Usage
 
 ```bash
-./layerlint scan --dockerfile Dockerfile
+layerlint scan .                          # recursive discovery
+layerlint scan Dockerfile app.dockerfile  # multiple files
+layerlint scan --dockerfile Dockerfile    # backwards-compatible flag
+
+layerlint scan . --format json --output report.json
+layerlint scan . --format sarif --output results.sarif
+layerlint scan . --format html --output report.html
+layerlint scan . --fail-on-severity high
+
+layerlint rules list
+layerlint rules explain broad-copy-before-deps
+layerlint version
 ```
 
-That's it. You'll see what's broken and how to fix it.
+### Exit codes
 
-**Report formats:**
-```bash
-# Text output (default)
-./layerlint scan --dockerfile Dockerfile
+| Code | Meaning |
+|------|---------|
+| 0 | No findings at or above `--fail-on-severity` |
+| 1 | Findings at or above the threshold |
+| 2 | Usage, parse, or runtime error |
 
-# JSON (for scripts/CI)
-./layerlint scan --dockerfile Dockerfile --format json --output report.json
+JSON schema: [docs/schema/report.schema.json](docs/schema/report.schema.json)
 
-# SARIF (GitHub Security tab)
-./layerlint scan --dockerfile Dockerfile --format sarif --output results.sarif
+## LayerLint vs Hadolint vs Dive
 
-# HTML (for artifacts)
-./layerlint scan --dockerfile Dockerfile --format html --output report.html
-```
+| Tool | What it does | When to use it |
+|------|----------------|----------------|
+| **LayerLint** | Static Dockerfile lint focused on **layer-cache** anti-patterns (and related reproducibility/security checks). Offline CLI + CI/Action. | You want fast CI gates for cache-busting Dockerfile patterns. |
+| **Hadolint** | General Dockerfile linter (best-practice rules) that also uses ShellCheck for shell inside `RUN`. | Broad Dockerfile style/best-practice linting, including shell in `RUN`. Source: [hadolint/hadolint](https://github.com/hadolint/hadolint). |
+| **Dive** | Explores a **built** image’s layers, file changes, and estimated wasted space. | After build, inspect image contents/efficiency. Source: [wagoodman/dive](https://github.com/wagoodman/dive). |
 
-See [Report Generation Guide](docs/report-generation.md) for details.
+Overlap: LayerLint and Hadolint both lint Dockerfiles statically; they emphasize different rule sets. Dive analyzes images, not Dockerfiles. Many teams use a Dockerfile linter in CI and Dive when investigating image size.
 
-## CI/CD Integration
+## CI / GitHub Action
 
-### GitHub Actions
-
-Basic workflow:
 ```yaml
-name: Lint Dockerfile
-on: [push, pull_request]
-
-jobs:
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - name: Install LayerLint
-        run: |
-          curl -sSL https://github.com/vviveksharma/layerLint/releases/latest/download/layerLint_Linux_x86_64.tar.gz | tar xz
-          chmod +x layerlint
-      - name: Scan Dockerfile
-        run: ./layerlint scan --dockerfile ./Dockerfile --fail-on-severity high
+- uses: vviveksharma/layerLint@main
+  with:
+    dockerfile: ./Dockerfile
+    fail-on-severity: high
 ```
 
-**Ready-to-use examples** in [`.github/workflows/examples/`](.github/workflows/examples/):
-- [example-basic-lint.yml](.github/workflows/examples/example-basic-lint.yml) - Simple scan
-- [example-multi-dockerfile.yml](.github/workflows/examples/example-multi-dockerfile.yml) - Scan multiple Dockerfiles
-- [example-build-deploy.yml](.github/workflows/examples/example-build-deploy.yml) - Lint then build/push
-- [example-scheduled-audit.yml](.github/workflows/examples/example-scheduled-audit.yml) - Weekly audit with issue creation
+More examples: [docs/ci-cd-integration.md](docs/ci-cd-integration.md) and [`.github/workflows/examples/`](.github/workflows/examples/).
 
-### Other Platforms
-
-For GitLab CI, CircleCI, Jenkins, Azure Pipelines, etc., see the [CI/CD Integration Guide](docs/ci-cd-integration.md). Has working examples for all of them.
-
-### Pre-commit Hook
+### Pre-commit
 
 ```yaml
 # .pre-commit-config.yaml
 repos:
-  - repo: local
+  - repo: https://github.com/vviveksharma/layerLint
+    rev: v1.0.1   # pin a release tag
     hooks:
       - id: layerlint
-        name: LayerLint
-        entry: layerlint scan --dockerfile
-        language: system
-        files: Dockerfile.*
-        pass_filenames: true
 ```
+
+## Platform-specific install notes
+
+<details>
+<summary>macOS / Linux archive</summary>
+
+```bash
+tar -xzf layerlint_*.tar.gz
+chmod +x layerlint
+sudo mv layerlint /usr/local/bin/
+```
+
+</details>
+
+<details>
+<summary>Windows zip</summary>
+
+Extract `layerlint.exe` and add its folder to `PATH`.
+
+</details>
 
 ## Testing
 
-Got test Dockerfiles in `testFiles/` that break each rule on purpose. Try them:
-
 ```bash
+go test ./...
+go build -o layerlint ./cmd/layerlint
 ./layerlint scan --dockerfile testFiles/broad-copy-before-deps-failure
 ```
 
-Or run all:
-```bash
-for file in testFiles/*-failure; do
-  echo "Testing: $file"
-  ./layerlint scan --dockerfile "$file"
-done
-```
-
-Each file triggers at least one violation. Useful for seeing what not to do.
-
-## The Main Rule (The One That Matters Most)
-
-### broad-copy-before-deps
-
-This kills build performance. Don't do this:
-
-```dockerfile
-FROM golang:1.22
-COPY . .              # Copies everything
-RUN go mod download   # Every code change = re-download deps
-```
-
-Do this instead:
-
-```dockerfile
-FROM golang:1.22
-COPY go.mod go.sum ./   # Just dependency files
-RUN go mod download     # Cached unless go.mod changes
-COPY . .                # Now copy source
-```
-
-Same pattern for npm, pip, poetry, etc. Copy dependency manifest first, install, then copy source.
-
-### Other Rules
-
-Check the [rules documentation](docs/rules.md) for the complete list. Quick summary:
-- `unpinned-base-image-tag` - Using `:latest` instead of specific versions
-- `apt-update-without-install` - Creates stale cache layers
-- `copying-secrets-into-image` - Don't bake secrets into images
-- `run-as-root` - Security issue
-- `build-without-cache-mount` - Missing BuildKit cache mounts
-- `wget-curl-without-checksum` - Supply chain risk
-- Plus a few more...
-
-## Output Format
-
-When it finds issues:
-
-```
-RuleID:     dockerfile/broad-copy-before-deps
-Severity:   high
-File:       Dockerfile
-Line:       4
-Title:      Dependency install runs after broad source copy
-Message:    This dependency step runs after a broad COPY/ADD, so source changes can invalidate the dependency cache.
-Suggestion: Copy dependency manifests first, install dependencies, then copy the rest of the source.
-```
-
-Pretty clear what's wrong and how to fix it.
+Fixtures in `testFiles/` are intentionally bad Dockerfiles (passed via `--dockerfile`).
 
 ## Contributing
 
-Code's straightforward. Rules are in `internal/rules/`, each one is its own file. To add a new rule:
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
-1. Create a file in `internal/rules/`
-2. Implement the `Rule` interface (`ID()` and `Check()`)
-3. Register it in `internal/scanner/scaner.go`
-4. Add a test file in `testFiles/`
-
-Look at `broad_copy_before_deps.go` for an example. Build: `make generate-build`
-
-## Why This Exists
-
-Got tired of slow builds because of bad Dockerfiles. Wrote this instead of explaining the same caching issues repeatedly.
+1. Add a rule file under `internal/rules/`
+2. Implement `ID()` + `Check()`
+3. Add metadata in `internal/rules/meta.go`
+4. Register in `internal/scanner/scanner.go`
+5. Add tests + a `testFiles/*-failure` fixture
 
 ## Links
 
-- [Rules Documentation](docs/rules.md) - What each rule checks
-- [CI/CD Integration](docs/ci-cd-integration.md) - Platform-specific examples
-- [Report Generation](docs/report-generation.md) - JSON/SARIF/HTML outputs
-- [Releases](https://github.com/vviveksharma/layerLint/releases) - Download binaries
+- [Rules](docs/rules.md)
+- [CI/CD](docs/ci-cd-integration.md)
+- [Reports](docs/report-generation.md)
+- [Releasing](RELEASING.md)
+- [Releases](https://github.com/vviveksharma/layerLint/releases)
 
-MIT License.
+MIT License — Copyright (c) 2026 Vivek Sharma
