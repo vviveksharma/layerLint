@@ -28,13 +28,13 @@ func (r CopyingSecretsintoImage) Check(file string, instructions []models.Instru
 		for _, src := range sources {
 			if isSecretFile(src) {
 				findings = append(findings, models.Finding{
-					RuleID:		r.ID(),
-					Severity:	SeverityHigh,
-					File:		file,
-					Line:		ins.Line,
-					Title:		"Sensitive file copied into image",
-					Message:	"Detected copying of sensitive file '" + src + "' into the Docker image.",
-					Suggestion:	"Use build secrets (--mount=type=secret), environment variables at runtime, or ensure sensitive files are in .dockerignore.",
+					RuleID:     r.ID(),
+					Severity:   SeverityHigh,
+					File:       file,
+					Line:       ins.Line,
+					Title:      "Sensitive file copied into image",
+					Message:    "Detected copying of sensitive file '" + src + "' into the Docker image.",
+					Suggestion: "Use build secrets (--mount=type=secret), environment variables at runtime, or ensure sensitive files are in .dockerignore.",
 				})
 			}
 		}

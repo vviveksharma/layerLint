@@ -27,13 +27,13 @@ func (r BroadCopyBeforeDepsRule) Check(file string, instructions []models.Instru
 
 		if ins.Command == "RUN" && broadCopySeen && isDependencyInstall(ins.Args) {
 			findings = append(findings, models.Finding{
-				RuleID:		r.ID(),
-				Severity:	SeverityHigh,
-				File:		file,
-				Line:		ins.Line,
-				Title:		"Dependency install runs after broad source copy",
-				Message:	"This dependency step runs after a broad COPY/ADD, so source changes can invalidate the dependency cache.",
-				Suggestion:	"Copy dependency manifests first, install dependencies, then copy the rest of the source.",
+				RuleID:     r.ID(),
+				Severity:   SeverityHigh,
+				File:       file,
+				Line:       ins.Line,
+				Title:      "Dependency install runs after broad source copy",
+				Message:    "This dependency step runs after a broad COPY/ADD, so source changes can invalidate the dependency cache.",
+				Suggestion: "Copy dependency manifests first, install dependencies, then copy the rest of the source.",
 			})
 		}
 	}

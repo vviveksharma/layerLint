@@ -22,12 +22,12 @@ func (r MissingDockerIgnore) Check(file string, instructions []models.Instructio
 
 	return []models.Finding{
 		{
-			RuleID:   r.ID(),
-			Severity: SeverityMedium,
-			File:     file,
-			Line:     1,
-			Title:    ".dockerignore file is missing",
-			Message:  "This Dockerfile has no adjacent .dockerignore, so unnecessary files may be sent in the build context.",
+			RuleID:     r.ID(),
+			Severity:   SeverityMedium,
+			File:       file,
+			Line:       1,
+			Title:      ".dockerignore file is missing",
+			Message:    "This Dockerfile has no adjacent .dockerignore, so unnecessary files may be sent in the build context.",
 			Suggestion: "Add a .dockerignore file to exclude files like .git, node_modules, build output, logs, and secrets.",
 		},
 	}

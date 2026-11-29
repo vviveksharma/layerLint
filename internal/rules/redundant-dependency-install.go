@@ -44,13 +44,13 @@ func (r RedundantDependencyInstall) Check(file string, instructions []models.Ins
 		if len(lines) > 1 {
 			for i := 1; i < len(lines); i++ {
 				findings = append(findings, models.Finding{
-					RuleID:		r.ID(),
-					Severity:	SeverityMedium,
-					File:		file,
-					Line:		lines[i],
-					Title:		"Redundant dependency install detected",
-					Message:	"Multiple '" + pattern + "' commands found in the same stage. This indicates broken layer design.",
-					Suggestion:	"Consolidate dependency installs into a single RUN command.",
+					RuleID:     r.ID(),
+					Severity:   SeverityMedium,
+					File:       file,
+					Line:       lines[i],
+					Title:      "Redundant dependency install detected",
+					Message:    "Multiple '" + pattern + "' commands found in the same stage. This indicates broken layer design.",
+					Suggestion: "Consolidate dependency installs into a single RUN command.",
 				})
 			}
 		}

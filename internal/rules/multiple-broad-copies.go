@@ -27,13 +27,13 @@ func (r MultipleBroadCopies) Check(file string, instructions []models.Instructio
 			check++
 			if check > 1 {
 				findings = append(findings, models.Finding{
-					RuleID:		r.ID(),
-					Severity:	SeverityMedium,
-					File:		file,
-					Line:		ins.Line,
-					Title:		"Multiple broad source copies detected",
-					Message:	fmt.Sprintf("This is the %dth broad copy operation (COPY . . or ADD . .) in this stage. Multiple broad copies create redundant layers and invalidate cache unnecessarily.", check),
-					Suggestion:	"Consolidate into a single COPY/ADD operation, or use specific paths instead of broad copies.",
+					RuleID:     r.ID(),
+					Severity:   SeverityMedium,
+					File:       file,
+					Line:       ins.Line,
+					Title:      "Multiple broad source copies detected",
+					Message:    fmt.Sprintf("This is the %dth broad copy operation (COPY . . or ADD . .) in this stage. Multiple broad copies create redundant layers and invalidate cache unnecessarily.", check),
+					Suggestion: "Consolidate into a single COPY/ADD operation, or use specific paths instead of broad copies.",
 				})
 			}
 		}

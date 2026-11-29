@@ -10,56 +10,56 @@ func TestMultipleBroadCopies(t *testing.T) {
 	rule := MultipleBroadCopies{}
 
 	tests := []struct {
-		name		string
-		instructions	[]models.Instruction
-		wantCount	int
+		name         string
+		instructions []models.Instruction
+		wantCount    int
 	}{
 		{
-			name:	"two broad copies in same stage",
+			name: "two broad copies in same stage",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM node:18", Line: 1},
 				{Command: "COPY", Args: "COPY . .", Line: 2},
 				{Command: "RUN", Args: "RUN npm install", Line: 3},
 				{Command: "COPY", Args: "COPY . .", Line: 4},
 			},
-			wantCount:	1,
+			wantCount: 1,
 		},
 		{
-			name:	"single broad copy is clean",
+			name: "single broad copy is clean",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM node:18", Line: 1},
 				{Command: "COPY", Args: "COPY . .", Line: 2},
 			},
-			wantCount:	0,
+			wantCount: 0,
 		},
 		{
-			name:	"one per stage in multi-stage is clean",
+			name: "one per stage in multi-stage is clean",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM node:18 AS builder", Line: 1},
 				{Command: "COPY", Args: "COPY . .", Line: 2},
 				{Command: "FROM", Args: "FROM node:18-slim", Line: 5},
 				{Command: "COPY", Args: "COPY . .", Line: 6},
 			},
-			wantCount:	0,
+			wantCount: 0,
 		},
 		{
-			name:	"three broad copies in same stage",
+			name: "three broad copies in same stage",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM node:18", Line: 1},
 				{Command: "COPY", Args: "COPY . .", Line: 2},
 				{Command: "COPY", Args: "COPY . /", Line: 3},
 				{Command: "ADD", Args: "ADD . .", Line: 4},
 			},
-			wantCount:	2,
+			wantCount: 2,
 		},
 		{
-			name:	"specific copies are clean",
+			name: "specific copies are clean",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM node:18", Line: 1},
 				{Command: "COPY", Args: "COPY package.json ./", Line: 2},
 				{Command: "COPY", Args: "COPY src/ ./src/", Line: 3},
 			},
-			wantCount:	0,
+			wantCount: 0,
 		},
 	}
 

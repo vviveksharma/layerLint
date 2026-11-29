@@ -36,13 +36,13 @@ func (r ManifestWithoutLockfile) Check(file string, instructions []models.Instru
 		if strings.Contains(ins.Args, "npm ci") {
 			if copiedFiles["package.json"] && !copiedFiles["package-lock.json"] {
 				findings = append(findings, models.Finding{
-					RuleID:		r.ID(),
-					Severity:	SeverityHigh,
-					File:		file,
-					Line:		ins.Line,
-					Title:		"npm ci runs without package-lock.json",
-					Message:	"npm ci should run after both package.json and package-lock.json are copied for reproducible installs and better cache reuse.",
-					Suggestion:	"Copy package.json and package-lock.json before running npm ci.",
+					RuleID:     r.ID(),
+					Severity:   SeverityHigh,
+					File:       file,
+					Line:       ins.Line,
+					Title:      "npm ci runs without package-lock.json",
+					Message:    "npm ci should run after both package.json and package-lock.json are copied for reproducible installs and better cache reuse.",
+					Suggestion: "Copy package.json and package-lock.json before running npm ci.",
 				})
 			}
 		}
@@ -50,13 +50,13 @@ func (r ManifestWithoutLockfile) Check(file string, instructions []models.Instru
 		if strings.Contains(ins.Args, "go mod download") {
 			if copiedFiles["go.mod"] && !copiedFiles["go.sum"] {
 				findings = append(findings, models.Finding{
-					RuleID:		r.ID(),
-					Severity:	SeverityMedium,
-					File:		file,
-					Line:		ins.Line,
-					Title:		"go mod download runs without go.sum",
-					Message:	"go mod download should usually run after both go.mod and go.sum are copied to improve cache reuse and dependency correctness.",
-					Suggestion:	"Copy go.mod and go.sum before running go mod download.",
+					RuleID:     r.ID(),
+					Severity:   SeverityMedium,
+					File:       file,
+					Line:       ins.Line,
+					Title:      "go mod download runs without go.sum",
+					Message:    "go mod download should usually run after both go.mod and go.sum are copied to improve cache reuse and dependency correctness.",
+					Suggestion: "Copy go.mod and go.sum before running go mod download.",
 				})
 			}
 		}
@@ -64,13 +64,13 @@ func (r ManifestWithoutLockfile) Check(file string, instructions []models.Instru
 		if strings.Contains(ins.Args, "yarn install") {
 			if copiedFiles["package.json"] && !copiedFiles["yarn.lock"] {
 				findings = append(findings, models.Finding{
-					RuleID:		r.ID(),
-					Severity:	SeverityHigh,
-					File:		file,
-					Line:		ins.Line,
-					Title:		"yarn install runs without yarn.lock",
-					Message:	"yarn install should run after both package.json and yarn.lock are copied for reproducible installs.",
-					Suggestion:	"Copy package.json and yarn.lock before running yarn install.",
+					RuleID:     r.ID(),
+					Severity:   SeverityHigh,
+					File:       file,
+					Line:       ins.Line,
+					Title:      "yarn install runs without yarn.lock",
+					Message:    "yarn install should run after both package.json and yarn.lock are copied for reproducible installs.",
+					Suggestion: "Copy package.json and yarn.lock before running yarn install.",
 				})
 			}
 		}
@@ -78,13 +78,13 @@ func (r ManifestWithoutLockfile) Check(file string, instructions []models.Instru
 		if strings.Contains(ins.Args, "pnpm install") {
 			if copiedFiles["package.json"] && !copiedFiles["pnpm-lock.yaml"] {
 				findings = append(findings, models.Finding{
-					RuleID:		r.ID(),
-					Severity:	SeverityHigh,
-					File:		file,
-					Line:		ins.Line,
-					Title:		"pnpm install runs without pnpm-lock.yaml",
-					Message:	"pnpm install should run after both package.json and pnpm-lock.yaml are copied for reproducible installs.",
-					Suggestion:	"Copy package.json and pnpm-lock.yaml before running pnpm install.",
+					RuleID:     r.ID(),
+					Severity:   SeverityHigh,
+					File:       file,
+					Line:       ins.Line,
+					Title:      "pnpm install runs without pnpm-lock.yaml",
+					Message:    "pnpm install should run after both package.json and pnpm-lock.yaml are copied for reproducible installs.",
+					Suggestion: "Copy package.json and pnpm-lock.yaml before running pnpm install.",
 				})
 			}
 		}

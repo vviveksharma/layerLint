@@ -10,48 +10,48 @@ func TestManifestWithoutLockfile(t *testing.T) {
 	rule := ManifestWithoutLockfile{}
 
 	tests := []struct {
-		name		string
-		instructions	[]models.Instruction
-		wantCount	int
+		name         string
+		instructions []models.Instruction
+		wantCount    int
 	}{
 		{
-			name:	"npm ci without lock file",
+			name: "npm ci without lock file",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM node:18", Line: 1},
 				{Command: "COPY", Args: "COPY package.json ./", Line: 2},
 				{Command: "RUN", Args: "RUN npm ci", Line: 3},
 			},
-			wantCount:	1,
+			wantCount: 1,
 		},
 		{
-			name:	"npm ci with lock file is clean",
+			name: "npm ci with lock file is clean",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM node:18", Line: 1},
 				{Command: "COPY", Args: "COPY package.json package-lock.json ./", Line: 2},
 				{Command: "RUN", Args: "RUN npm ci", Line: 3},
 			},
-			wantCount:	0,
+			wantCount: 0,
 		},
 		{
-			name:	"go mod download without go.sum",
+			name: "go mod download without go.sum",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM golang:1.22", Line: 1},
 				{Command: "COPY", Args: "COPY go.mod ./", Line: 2},
 				{Command: "RUN", Args: "RUN go mod download", Line: 3},
 			},
-			wantCount:	1,
+			wantCount: 1,
 		},
 		{
-			name:	"go mod download with go.sum is clean",
+			name: "go mod download with go.sum is clean",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM golang:1.22", Line: 1},
 				{Command: "COPY", Args: "COPY go.mod go.sum ./", Line: 2},
 				{Command: "RUN", Args: "RUN go mod download", Line: 3},
 			},
-			wantCount:	0,
+			wantCount: 0,
 		},
 		{
-			name:	"multi-stage resets copied files",
+			name: "multi-stage resets copied files",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM node:18 AS builder", Line: 1},
 				{Command: "COPY", Args: "COPY package.json package-lock.json ./", Line: 2},
@@ -60,34 +60,34 @@ func TestManifestWithoutLockfile(t *testing.T) {
 				{Command: "COPY", Args: "COPY package.json ./", Line: 6},
 				{Command: "RUN", Args: "RUN npm ci", Line: 7},
 			},
-			wantCount:	1,
+			wantCount: 1,
 		},
 		{
-			name:	"copy with chown flag still detects file",
+			name: "copy with chown flag still detects file",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM node:18", Line: 1},
 				{Command: "COPY", Args: "COPY --chown=node package.json package-lock.json ./", Line: 2},
 				{Command: "RUN", Args: "RUN npm ci", Line: 3},
 			},
-			wantCount:	0,
+			wantCount: 0,
 		},
 		{
-			name:	"yarn install without yarn.lock",
+			name: "yarn install without yarn.lock",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM node:18", Line: 1},
 				{Command: "COPY", Args: "COPY package.json ./", Line: 2},
 				{Command: "RUN", Args: "RUN yarn install", Line: 3},
 			},
-			wantCount:	1,
+			wantCount: 1,
 		},
 		{
-			name:	"pnpm install without pnpm-lock.yaml",
+			name: "pnpm install without pnpm-lock.yaml",
 			instructions: []models.Instruction{
 				{Command: "FROM", Args: "FROM node:18", Line: 1},
 				{Command: "COPY", Args: "COPY package.json ./", Line: 2},
 				{Command: "RUN", Args: "RUN pnpm install", Line: 3},
 			},
-			wantCount:	1,
+			wantCount: 1,
 		},
 	}
 

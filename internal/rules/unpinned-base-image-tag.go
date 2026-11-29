@@ -35,13 +35,13 @@ func (r UnpinnedBaseImageTag) Check(file string, instructions []models.Instructi
 
 		if isUnpinnedImage(imageName) {
 			findings = append(findings, models.Finding{
-				RuleID:		r.ID(),
-				Severity:	SeverityMedium,
-				File:		file,
-				Line:		ins.Line,
-				Title:		"Unpinned base image tag detected",
-				Message:	"Base image '" + imageName + "' uses ':latest' or no tag (implicit :latest), so builds are not reproducible — the exact image contents can change when the upstream image is updated.",
-				Suggestion:	"Pin to a specific version tag (e.g., 'golang:1.23.0') for fully reproducible builds, or use a rolling tag like 'golang:latest' or 'golang:bookworm' if you prefer automatic security updates. For maximum supply-chain security, use a digest pin (e.g., 'node@sha256:...').",
+				RuleID:     r.ID(),
+				Severity:   SeverityMedium,
+				File:       file,
+				Line:       ins.Line,
+				Title:      "Unpinned base image tag detected",
+				Message:    "Base image '" + imageName + "' uses ':latest' or no tag (implicit :latest), so builds are not reproducible — the exact image contents can change when the upstream image is updated.",
+				Suggestion: "Pin to a specific version tag (e.g., 'golang:1.23.0') for fully reproducible builds, or use a rolling tag like 'golang:latest' or 'golang:bookworm' if you prefer automatic security updates. For maximum supply-chain security, use a digest pin (e.g., 'node@sha256:...').",
 			})
 		}
 	}
