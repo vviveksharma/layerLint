@@ -157,3 +157,4 @@ dockers_v2:
       "org.opencontainers.image.revision": "{{.FullCommit}}"
       "org.opencontainers.image.version": "{{.Version}}"
       "org.opencontainers.image.source": "https://github.com/vviveksharma/layerLint"
+      "io.modelcontextprotocol.server.name": "io.github.vviveksharma/layerlint"

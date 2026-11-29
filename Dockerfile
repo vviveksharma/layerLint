@@ -19,6 +19,8 @@ FROM gcr.io/distroless/static-debian12:nonroot
 
 COPY --from=builder /out/layerlint /usr/local/bin/layerlint
 
+LABEL io.modelcontextprotocol.server.name="io.github.vviveksharma/layerlint"
+
 USER nonroot:nonroot
 
 ENTRYPOINT ["layerlint"]

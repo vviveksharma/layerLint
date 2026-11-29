@@ -166,6 +166,62 @@ go build -o layerlint ./cmd/layerlint
 
 Fixtures in `testFiles/` are intentionally bad Dockerfiles (passed via `--dockerfile`).
 
+
+### Run LayerLint MCP using Docker
+
+LayerLint can also run as a containerized MCP server.
+
+Pull the image:
+
+```bash
+docker pull ghcr.io/vviveksharma/layerlint:3.0.0
+```
+
+Start the MCP server:
+
+```bash
+docker run -i --rm \
+  -v "$PWD":/work:ro \
+  -w /work \
+  ghcr.io/vviveksharma/layerlint:3.0.0 \
+  mcp
+```
+
+The project directory is mounted read-only at `/work`.
+
+Configure your MCP client:
+
+```json
+{
+  "mcpServers": {
+    "layerlint": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "-v",
+        "/absolute/path/to/project:/work:ro",
+        "-w",
+        "/work",
+        "ghcr.io/vviveksharma/layerlint:3.0.0",
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+Available MCP tools:
+
+- `scan_path`
+- `lint_dockerfile`
+- `list_rules`
+- `explain_rule`
+
+See [MCP Tool Documentation](mcp_tools.md) for tool schemas and examples.
+
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).

@@ -1,3 +1,4 @@
+
 name: Release
 
 on:
@@ -8,10 +9,12 @@ on:
 permissions:
   contents: write
   packages: write
+  id-token: write
 
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,3 +47,58 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify published MCP image
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          IMAGE="ghcr.io/vviveksharma/layerlint:${VERSION}"
+
+          docker pull "$IMAGE"
+
+          LABEL=$(docker image inspect "$IMAGE" \
+            --format '{{ index .Config.Labels "io.modelcontextprotocol.server.name" }}')
+
+          echo "MCP image label: $LABEL"
+
+          test "$LABEL" = "io.github.vviveksharma/layerlint"
+
+          docker run --rm "$IMAGE" version
+
+      - name: Install MCP Publisher
+        shell: bash
+        run: |
+          curl -fsSL \
+            "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" \
+            -o /tmp/mcp-publisher.tar.gz
+
+          tar -xzf /tmp/mcp-publisher.tar.gz \
+            -C /tmp mcp-publisher
+
+          sudo install /tmp/mcp-publisher \
+            /usr/local/bin/mcp-publisher
+
+          mcp-publisher --help
+
+      - name: Prepare MCP Registry metadata
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          IMAGE="ghcr.io/vviveksharma/layerlint:${VERSION}"
+
+          jq \
+            --arg version "$VERSION" \
+            --arg image "$IMAGE" \
+            '.version = $version |
+             .packages[0].identifier = $image' \
+            server.json > /tmp/server.json
+
+          cat /tmp/server.json
+
+          mcp-publisher validate /tmp/server.json
+
+      - name: Authenticate with MCP Registry
+        run: mcp-publisher login github-oidc
+
+      - name: Publish to MCP Registry
+        run: mcp-publisher publish /tmp/server.json
