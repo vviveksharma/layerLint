@@ -1,4 +1,4 @@
-name: Update Version File & Create PR
+name: Update Version References & Create PR
 
 on:
   release:
@@ -8,30 +8,164 @@ permissions:
   contents: write
   pull-requests: write
 
+concurrency:
+  group: update-version-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
 jobs:
   update-version-pr:
     runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
 
-      - name: Update version in version.go
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Validate release version
+        id: version
+        shell: bash
         env:
-          # Keep the tag as-is (for example v2.0.0) so `layerlint version`
-          # matches the release tag, including the leading v.
-          VERSION: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          sed -i "s|^var version = .*|var version = \"$VERSION\"|" cmd/layerlint/cmd/version.go
-          grep -n '^var version' cmd/layerlint/cmd/version.go
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag: $RELEASE_TAG"
+            exit 1
+          fi
+
+          VERSION="${RELEASE_TAG#v}"
+
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Update all current version references
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          python3 <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          tag = os.environ["RELEASE_TAG"]
+          version = os.environ["VERSION"]
+
+          # 1. Update the local-build CLI version.
+          version_file = Path("cmd/layerlint/cmd/version.go")
+          content = version_file.read_text()
+
+          updated, count = re.subn(
+              r'(?m)^var version = ".*"$',
+              f'var version = "{tag}"',
+              content,
+              count=1,
+          )
+
+          if count != 1:
+              raise SystemExit("Could not find version declaration in version.go")
+
+          version_file.write_text(updated)
+
+          # 2. Update MCP Registry metadata.
+          server_file = Path("server.json")
+          server = json.loads(server_file.read_text())
+
+          server["version"] = version
+
+          for package in server.get("packages", []):
+              if package.get("registryType") == "oci":
+                  identifier = package["identifier"]
+                  package["identifier"] = re.sub(
+                      r":[^/:]+$",
+                      f":{version}",
+                      identifier,
+                  )
+
+          server_file.write_text(
+              json.dumps(server, indent=2) + "\n"
+          )
+
+          # 3. Update current LayerLint Docker image examples in README.
+          readme_file = Path("README.md")
+          readme = readme_file.read_text()
+
+          readme = re.sub(
+              r"(ghcr\.io/vviveksharma/layerlint:)[^\s\"`]+",
+              lambda match: match.group(1) + version,
+              readme,
+          )
+
+          readme_file.write_text(readme)
+
+          # 4. Update MCP documentation's captured server version.
+          mcp_file = Path("mcp_tools.md")
+          mcp = mcp_file.read_text()
+
+          mcp = re.sub(
+              r"(server reported version `)v?[^`]+(`)",
+              lambda match: match.group(1) + tag + match.group(2),
+              mcp,
+          )
+
+          mcp = re.sub(
+              r'("name":\s*"layerlint",\s*"version":\s*")v?[^"]+(")',
+              lambda match: match.group(1) + tag + match.group(2),
+              mcp,
+          )
+
+          mcp_file.write_text(mcp)
+
+          print(f"Updated LayerLint release references to {tag}")
+          PY
+
+      - name: Verify updated versions
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          echo "Checking version.go"
+          grep -n 'var version' cmd/layerlint/cmd/version.go
+
+          echo "Checking server.json"
+          jq -e --arg version "$VERSION" \
+            '.version == $version' server.json
+
+          jq -e --arg image "ghcr.io/vviveksharma/layerlint:$VERSION" \
+            '[.packages[] | select(.registryType == "oci") | .identifier] | index($image) != null' \
+            server.json
+
+          echo "Checking README Docker references"
+          grep -n "ghcr.io/vviveksharma/layerlint:$VERSION" README.md
+
+          echo "Checking MCP documentation"
+          grep -n "$RELEASE_TAG" mcp_tools.md
 
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: "chore: update version to ${{ github.event.release.tag_name }}"
-          branch: bump-version-${{ github.event.release.tag_name }}
+          commit-message: "chore: update version references to ${{ steps.version.outputs.tag }}"
+          branch: bump-version-${{ steps.version.outputs.tag }}
           base: main
-          title: "chore: update version to ${{ github.event.release.tag_name }}"
+          title: "chore: update version references to ${{ steps.version.outputs.tag }}"
           body: |
-            Automated version bump for release `${{ github.event.release.tag_name }}`.
+            ## Automated release version update
+
+            Release: `${{ steps.version.outputs.tag }}`
+
+            Updated:
+            - CLI fallback version
+            - MCP Registry server.json version
+            - MCP OCI image identifier
+            - README Docker image examples
+            - MCP documentation handshake version
+
+            Historical release references and test fixtures are intentionally unchanged.
+
+            Please review and merge this PR.
           delete-branch: true
+          draft: false
