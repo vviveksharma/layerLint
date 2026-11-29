@@ -10,7 +10,7 @@ import (
 // ldflags. The release workflow (.github/workflows/updated-version.yml) updates
 // this line after each release, so `layerlint version` matches the latest tag.
 // GoReleaser still overrides it via -X main.version for release binaries.
-var version = "v2.0.0"
+var version = "v3.0.0"
 
 var versionCmd = &cobra.Command{
 	Use:   "version",
