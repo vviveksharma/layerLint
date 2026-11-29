@@ -3,6 +3,8 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -92,7 +94,7 @@ func TestMCPTools(t *testing.T) {
 		t.Fatalf("expected a dockerfile/broad-copy-before-deps finding, got %+v", out.Findings)
 	}
 
-	// 4. Neither list_rules nor explain_rule exposes the code examples.
+	// 4. list_rules exposes compact summaries without the code examples.
 	listRes, err := cs.CallTool(ctx, &mcp.CallToolParams{
 		Name:      "list_rules",
 		Arguments: map[string]any{},
@@ -125,11 +127,117 @@ func TestMCPTools(t *testing.T) {
 	}
 	var explained map[string]json.RawMessage
 	decodeStructured(t, explainRes, &explained)
-	for _, key := range []string{"bad_example", "good_example"} {
-		if _, ok := explained[key]; ok {
-			t.Errorf("explain_rule must not include %s", key)
+	if _, ok := explained["id"]; !ok {
+		t.Fatal("explain_rule response is missing id")
+	}
+}
+
+func TestScanPathContinuesAfterParseError(t *testing.T) {
+	cs := newTestClient(t)
+	ctx := context.Background()
+
+	dir := t.TempDir()
+	valid := filepath.Join(dir, "Dockerfile.valid")
+	invalid := filepath.Join(dir, "Dockerfile.invalid")
+	if err := os.WriteFile(valid, []byte("FROM golang:latest\nCOPY . .\nRUN go mod download\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(invalid, []byte("# no instructions\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name: "scan_path",
+		Arguments: map[string]any{
+			"paths": []string{valid, invalid},
+		},
+	})
+	if err != nil {
+		t.Fatalf("CallTool failed: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("expected partial results, got tool error: %+v", res.Content)
+	}
+
+	var out ScanOutput
+	decodeStructured(t, res, &out)
+	if len(out.Errors) != 1 {
+		t.Fatalf("expected 1 parse error, got %+v", out.Errors)
+	}
+	if out.Errors[0].File != invalid || out.Errors[0].Error == "" {
+		t.Errorf("unexpected parse error: %+v", out.Errors[0])
+	}
+	if len(out.ScannedFiles) != 1 || out.ScannedFiles[0] != valid {
+		t.Errorf("scanned_files = %v, want [%s]", out.ScannedFiles, valid)
+	}
+	if len(out.Findings) == 0 {
+		t.Fatal("expected findings from the valid Dockerfile")
+	}
+	for _, finding := range out.Findings {
+		if finding.File != valid {
+			t.Errorf("finding attributed to %q, want %q", finding.File, valid)
 		}
 	}
+	if out.Threshold != "medium" {
+		t.Errorf("threshold = %q, want medium", out.Threshold)
+	}
+}
+
+func TestLintContentFailOnSeverity(t *testing.T) {
+	cs := newTestClient(t)
+	ctx := context.Background()
+
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name: "lint_dockerfile",
+		Arguments: map[string]any{
+			"content":          "FROM node:18\nRUN npm ci\n",
+			"fail_on_severity": "high",
+		},
+	})
+	if err != nil {
+		t.Fatalf("CallTool failed: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("expected valid scan output, got tool error: %+v", res.Content)
+	}
+
+	var out ScanOutput
+	decodeStructured(t, res, &out)
+	if out.Threshold != "high" {
+		t.Errorf("threshold = %q, want high", out.Threshold)
+	}
+	if out.FindingCount == 0 {
+		t.Fatal("expected at least one low-severity finding")
+	}
+	if !out.Passed {
+		t.Errorf("passed = false for low findings at high threshold: %+v", out.Findings)
+	}
+	for _, finding := range out.Findings {
+		if finding.Severity != "low" {
+			t.Errorf("expected only low findings, got %q (%s)", finding.Severity, finding.RuleID)
+		}
+	}
+}
+
+func newTestClient(t *testing.T) *mcp.ClientSession {
+	t.Helper()
+	ctx := context.Background()
+	clientTransport, serverTransport := mcp.NewInMemoryTransports()
+
+	srv := NewServer("1.0.0")
+	ss, err := srv.Connect(ctx, serverTransport, nil)
+	if err != nil {
+		t.Fatalf("server connect failed: %v", err)
+	}
+	t.Cleanup(func() { ss.Close() })
+
+	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "1.0.0"}, nil)
+	cs, err := client.Connect(ctx, clientTransport, nil)
+	if err != nil {
+		t.Fatalf("client connect failed: %v", err)
+	}
+	t.Cleanup(func() { cs.Close() })
+	return cs
 }
 
 func decodeStructured(t *testing.T, res *mcp.CallToolResult, v any) {

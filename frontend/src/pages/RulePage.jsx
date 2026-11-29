@@ -57,20 +57,20 @@ export default function RulePage() {
               <p className="text-gray-600 mb-8">{rule.why}</p>
 
               <h2 className="text-xl font-semibold text-gray-900 mb-2">Bad Dockerfile</h2>
-              <pre className="bg-gray-900 text-gray-100 p-4 rounded-xl overflow-x-auto text-sm mb-8">
+              <pre tabIndex={0} role="region" aria-label="Bad Dockerfile example" className="bg-gray-900 text-gray-100 p-4 rounded-xl overflow-x-auto text-sm mb-8">
                 <code className="language-dockerfile">{rule.badExample}</code>
               </pre>
 
               <h2 className="text-xl font-semibold text-gray-900 mb-2">Good Dockerfile</h2>
-              <pre className="bg-gray-900 text-gray-100 p-4 rounded-xl overflow-x-auto text-sm mb-8">
+              <pre tabIndex={0} role="region" aria-label="Good Dockerfile example" className="bg-gray-900 text-gray-100 p-4 rounded-xl overflow-x-auto text-sm mb-8">
                 <code className="language-dockerfile">{rule.goodExample}</code>
               </pre>
 
               <h2 className="text-xl font-semibold text-gray-900 mb-2">CLI</h2>
-              <pre className="bg-white border border-gray-200 p-4 rounded-xl overflow-x-auto text-sm mb-4">
+              <pre tabIndex={0} role="region" aria-label="Rule CLI command" className="bg-white border border-gray-200 p-4 rounded-xl overflow-x-auto text-sm mb-4">
                 <code className="language-shell">{rule.cli}</code>
               </pre>
-              <pre className="bg-white border border-gray-200 p-4 rounded-xl overflow-x-auto text-sm">
+              <pre tabIndex={0} role="region" aria-label="Scan command" className="bg-white border border-gray-200 p-4 rounded-xl overflow-x-auto text-sm">
                 <code className="language-shell">{`layerlint scan .`}</code>
               </pre>
 

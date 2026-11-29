@@ -35,7 +35,9 @@ Other install options:
 curl -sSL https://raw.githubusercontent.com/vviveksharma/layerLint/main/install.sh | sh
 
 # From a release archive (asset name: layerlint_<version>_<Os>_<Arch>.tar.gz|zip)
-# Example: layerlint_1.0.0_Linux_x86_64.tar.gz
+# Both layerlint_* and legacy layerLint_* names work; the installer resolves the
+# exact name from the release's checksums.txt.
+# Example: layerLint_2.0.0_Linux_x86_64.tar.gz or layerlint_2.1.0_Linux_x86_64.tar.gz
 ```
 
 Website: [https://layerlint.in](https://layerlint.in)
@@ -140,7 +142,7 @@ repos:
 <summary>macOS / Linux archive</summary>
 
 ```bash
-tar -xzf layerlint_*.tar.gz
+tar -xzf layer[Ll]int_*.tar.gz
 chmod +x layerlint
 sudo mv layerlint /usr/local/bin/
 ```

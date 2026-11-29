@@ -101,17 +101,22 @@ const Navbar = () => {
                 href="https://github.com/vviveksharma/layerLint"
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label="LayerLint on GitHub"
                 className="p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200"
               >
-                <FiGithub className="text-gray-900" size={20} />
+                <FiGithub aria-hidden="true" className="text-gray-900" size={20} />
               </a>
             </div>
 
             <button
+              type="button"
               onClick={() => setIsOpen(!isOpen)}
+              aria-label={isOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={isOpen}
+              aria-controls="mobile-menu"
               className="md:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors"
             >
-              {isOpen ? <FiX size={24} className="text-gray-900" /> : <FiMenu size={24} className="text-gray-900" />}
+              {isOpen ? <FiX aria-hidden="true" size={24} className="text-gray-900" /> : <FiMenu aria-hidden="true" size={24} className="text-gray-900" />}
             </button>
           </div>
         </div>
@@ -120,6 +125,7 @@ const Navbar = () => {
       {/* Mobile menu */}
       {isOpen && (
         <motion.div
+          id="mobile-menu"
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -20 }}
@@ -151,9 +157,10 @@ const Navbar = () => {
               href="https://github.com/vviveksharma/layerLint"
               target="_blank"
               rel="noopener noreferrer"
+              aria-label="LayerLint on GitHub"
               className="flex items-center gap-2 text-lg font-medium text-gray-900 hover:text-gray-600 transition-colors py-2"
             >
-              <FiGithub size={20} />
+              <FiGithub aria-hidden="true" size={20} />
               GitHub
             </a>
           </div>

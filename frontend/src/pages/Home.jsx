@@ -42,12 +42,14 @@ function Home() {
       />
       <ScrollProgress />
       <Navbar />
-      <Hero />
-      <Features />
-      <HowItWorks />
-      <TerminalTypingDemo />
-      <DemoSection />
-      <CTASection />
+      <main id="main">
+        <Hero />
+        <Features />
+        <HowItWorks />
+        <TerminalTypingDemo />
+        <DemoSection />
+        <CTASection />
+      </main>
       <Footer />
     </div>
   )

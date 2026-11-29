@@ -1,9 +1,13 @@
 import React from 'react'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 
 const AnimatedBackground = () => {
+  const shouldReduceMotion = useReducedMotion()
+
+  if (shouldReduceMotion) return null
+
   return (
-    <div className="fixed inset-0 overflow-hidden pointer-events-none">
+    <div data-testid="animated-background" aria-hidden="true" className="fixed inset-0 overflow-hidden pointer-events-none">
       <motion.div
         className="absolute top-20 left-10 w-72 h-72 bg-blue-500 rounded-full mix-blend-multiply filter blur-xl opacity-20"
         animate={{

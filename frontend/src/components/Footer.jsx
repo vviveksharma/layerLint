@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { FiGithub, FiLinkedin, FiMail, FiArrowRight } from 'react-icons/fi'
+import { FiGithub, FiLinkedin, FiAlertCircle, FiArrowRight } from 'react-icons/fi'
 import { motion } from 'framer-motion'
 
 const Footer = () => {
@@ -59,13 +59,15 @@ const Footer = () => {
                   <span className="text-sm font-medium">LinkedIn</span>
                 </a>
                 <a 
-                  href="mailto:sharmavivek1709@gmail.com" 
+                  href="https://github.com/vviveksharma/layerLint/issues" 
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="group flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors"
                 >
                   <div className="p-2.5 rounded-lg bg-gray-50 group-hover:bg-gray-100 transition-colors">
-                    <FiMail size={20} />
+                    <FiAlertCircle size={20} />
                   </div>
-                  <span className="text-sm font-medium">Contact</span>
+                  <span className="text-sm font-medium">Report an issue</span>
                 </a>
               </div>
             </motion.div>

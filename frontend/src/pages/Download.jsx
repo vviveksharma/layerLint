@@ -7,6 +7,8 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import SEO from '../components/SEO';
 
+const RELEASES_URL = 'https://github.com/vviveksharma/layerLint/releases';
+
 const Download = () => {
   const [selectedOS, setSelectedOS] = useState('Darwin');
   const [selectedArch, setSelectedArch] = useState('x86_64');
@@ -61,32 +63,24 @@ const Download = () => {
   const buildDownloadURL = () => {
     if (!selectedVersion) return '';
     const release = releases.find(r => r.tag_name === selectedVersion);
-    if (release && Array.isArray(release.assets)) {
-      const ext = selectedOS === 'Windows' ? 'zip' : 'tar.gz';
-      const version = selectedVersion.replace('v', '');
-      // Asset naming: layerlint_<version>_<Os>_<Arch>.tar.gz|zip
-      const assetName = `layerlint_${version}_${selectedOS}_${selectedArch}.${ext}`;
-      const asset = release.assets.find(a => a.name === assetName);
-      
-      if (asset?.browser_download_url) {
-        return asset.browser_download_url;
-      }
-    }
-    
-    const version = selectedVersion.replace('v', '');
-    const ext = selectedOS === 'Windows' ? 'zip' : 'tar.gz';
-    return `https://github.com/vviveksharma/layerLint/releases/download/${selectedVersion}/layerlint_${version}_${selectedOS}_${selectedArch}.${ext}`;
-  };
+    if (!release || !Array.isArray(release.assets)) return '';
 
-  const handleDownload = () => {
-    const url = buildDownloadURL();
-    if (url) window.open(url, '_blank');
+    const ext = selectedOS === 'Windows' ? 'zip' : 'tar.gz';
+    const version = selectedVersion.replace(/^v/, '');
+    // Older releases used layerLint_*, newer ones layerlint_*. GitHub asset
+    // URLs are case-sensitive, so only use a name that is really listed.
+    const assetName = `layerlint_${version}_${selectedOS}_${selectedArch}.${ext}`.toLowerCase();
+    const asset = release.assets.find(
+      (candidate) => typeof candidate?.name === 'string' && candidate.name.toLowerCase() === assetName
+    );
+
+    return asset?.browser_download_url || '';
   };
 
   const getInstallCommand = () => {
     const url = buildDownloadURL();
     if (!url) {
-      return '# No release metadata available. Pick a version on GitHub Releases.';
+      return `# Download unavailable, see ${RELEASES_URL}`;
     }
     if (selectedOS === 'Windows') {
       return '# Download and extract\nExpand-Archive layerlint.zip -DestinationPath .\n# Add layerlint.exe to PATH';
@@ -106,7 +100,7 @@ sudo mv layerlint /usr/local/bin/`;
       />
       <Navbar />
       
-      <div className="pt-32 pb-20 px-6">
+      <main id="main" className="pt-32 pb-20 px-6">
         <div className="max-w-4xl mx-auto">
           {/* Back Button */}
           <Link to="/" className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-900 transition-colors mb-8">
@@ -137,10 +131,10 @@ sudo mv layerlint /usr/local/bin/`;
             className="bg-white rounded-2xl p-8 shadow-lg mb-8"
           >
             {/* OS Selection */}
-            <div className="mb-6">
-              <label className="block text-gray-900 text-sm font-semibold mb-3">
+            <fieldset className="mb-6">
+              <legend className="block text-gray-900 text-sm font-semibold mb-3">
                 Operating System
-              </label>
+              </legend>
               <div className="grid grid-cols-3 gap-4">
                 {osOptions.map((os) => {
                   const Icon = os.icon;
@@ -161,19 +155,19 @@ sudo mv layerlint /usr/local/bin/`;
                           : 'border-gray-200 bg-white hover:border-gray-300 text-gray-900'
                       }`}
                     >
-                      <Icon className="w-8 h-8 mx-auto mb-2" />
+                      <Icon aria-hidden="true" className="w-8 h-8 mx-auto mb-2" />
                       <span className="text-sm font-medium">{os.name}</span>
                     </motion.button>
                   );
                 })}
               </div>
-            </div>
+            </fieldset>
 
             {/* Architecture Selection */}
-            <div className="mb-6">
-              <label className="block text-gray-900 text-sm font-semibold mb-3">
+            <fieldset className="mb-6">
+              <legend className="block text-gray-900 text-sm font-semibold mb-3">
                 Architecture
-              </label>
+              </legend>
               <div className="flex gap-4">
                 {currentOS?.archs.map((arch) => (
                   <motion.button
@@ -191,14 +185,15 @@ sudo mv layerlint /usr/local/bin/`;
                   </motion.button>
                 ))}
               </div>
-            </div>
+            </fieldset>
 
             {/* Version Selection */}
             <div className="mb-8">
-              <label className="block text-gray-900 text-sm font-semibold mb-3">
+              <label htmlFor="version-select" className="block text-gray-900 text-sm font-semibold mb-3">
                 Version
               </label>
               <select
+                id="version-select"
                 value={selectedVersion}
                 onChange={(e) => setSelectedVersion(e.target.value)}
                 disabled={loading}
@@ -219,23 +214,45 @@ sudo mv layerlint /usr/local/bin/`;
             </div>
 
             {/* Download Button */}
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={handleDownload}
-              disabled={loading || !selectedVersion}
-              className="w-full bg-gray-900 text-white font-medium py-4 rounded-full flex items-center justify-center gap-3 hover:bg-gray-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <FiDownload className="w-5 h-5" />
-              {selectedVersion
-                ? `Download LayerLint ${selectedVersion} for ${currentOS?.name} (${selectedArch})`
-                : 'Download unavailable — see GitHub Releases'}
-            </motion.button>
+            {loading ? (
+              <button
+                type="button"
+                disabled
+                className="w-full bg-gray-900 text-white font-medium py-4 rounded-full flex items-center justify-center gap-3 opacity-50 cursor-not-allowed"
+              >
+                <FiDownload className="w-5 h-5" />
+                Loading releases...
+              </button>
+            ) : buildDownloadURL() ? (
+              <motion.a
+                href={buildDownloadURL()}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="download-button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                className="w-full bg-gray-900 text-white font-medium py-4 rounded-full flex items-center justify-center gap-3 hover:bg-gray-800 transition-all"
+              >
+                <FiDownload className="w-5 h-5" />
+                Download LayerLint {selectedVersion} for {currentOS?.name} ({selectedArch})
+              </motion.a>
+            ) : (
+              <a
+                href={RELEASES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="download-button"
+                className="w-full bg-gray-900 text-white font-medium py-4 rounded-full flex items-center justify-center gap-3 hover:bg-gray-800 transition-all"
+              >
+                <FiGithub className="w-5 h-5" />
+                Download unavailable, see GitHub Releases
+              </a>
+            )}
 
             {/* Install Instructions */}
             <div className="mt-6 p-4 bg-gray-50 rounded-xl border border-gray-200">
               <p className="text-gray-900 text-xs font-semibold mb-2">Installation:</p>
-              <pre className="text-sm text-gray-700 font-mono whitespace-pre-wrap overflow-x-auto">
+              <pre tabIndex={0} role="region" aria-label="Install command" className="text-sm text-gray-700 font-mono whitespace-pre-wrap overflow-x-auto">
                 {getInstallCommand()}
               </pre>
             </div>
@@ -263,7 +280,7 @@ sudo mv layerlint /usr/local/bin/`;
               <div className="grid md:grid-cols-2 gap-4 text-left">
                 <div className="bg-white rounded-xl p-6 border border-gray-200 hover:shadow-md transition-shadow">
                   <h4 className="text-gray-900 font-medium mb-3 text-base">Install Script (Linux/macOS)</h4>
-                  <div className="bg-gray-50 p-4 rounded-lg overflow-x-auto">
+                  <div tabIndex={0} role="region" aria-label="Install script command" className="bg-gray-50 p-4 rounded-lg overflow-x-auto">
                     <code className="text-xs text-gray-700 font-mono block break-all">
                       curl -sSL https://raw.githubusercontent.com/vviveksharma/layerLint/main/install.sh | bash
                     </code>
@@ -271,7 +288,7 @@ sudo mv layerlint /usr/local/bin/`;
                 </div>
                 <div className="bg-white rounded-xl p-6 border border-gray-200 hover:shadow-md transition-shadow">
                   <h4 className="text-gray-900 font-medium mb-3 text-base">Build from Source</h4>
-                  <div className="bg-gray-50 p-4 rounded-lg overflow-x-auto space-y-1">
+                  <div tabIndex={0} role="region" aria-label="Build from source commands" className="bg-gray-50 p-4 rounded-lg overflow-x-auto space-y-1">
                     <code className="text-xs text-gray-700 font-mono block break-all">
                       git clone https://github.com/vviveksharma/layerLint.git
                     </code>
@@ -284,7 +301,7 @@ sudo mv layerlint /usr/local/bin/`;
             </div>
           </motion.div>
         </div>
-      </div>
+      </main>
 
       <Footer />
     </div>

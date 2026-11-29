@@ -28,12 +28,23 @@ Scan every Dockerfile in the repo:
     fail-on-severity: high
 ```
 
-Manual install (asset name: `layerlint_<version>_Linux_x86_64.tar.gz`):
+Manual install (both `layerLint_*` and `layerlint_*` asset names are supported):
 ```yaml
 - name: Install LayerLint
   run: |
-    VERSION=$(curl -fsSL https://api.github.com/repos/vviveksharma/layerLint/releases/latest | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\?\([^"]*\)".*/\1/p' | head -n 1)
-    curl -fsSL "https://github.com/vviveksharma/layerLint/releases/download/v${VERSION}/layerlint_${VERSION}_Linux_x86_64.tar.gz" | tar xz
+    set -euo pipefail
+    REPO=vviveksharma/layerLint
+    TAG=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+    VERSION="${TAG#v}"
+    BASE="https://github.com/${REPO}/releases/download/${TAG}"
+    curl -fsSL "${BASE}/checksums.txt" -o checksums.txt
+    # GitHub URLs are case-sensitive: use the exact name listed in checksums.txt.
+    ASSET=$(awk -v want="layerlint_${VERSION}_linux_x86_64.tar.gz" 'tolower($2) == want { print $2; exit }' checksums.txt)
+    if [ -z "$ASSET" ]; then
+      echo "No Linux x86_64 archive found in checksums.txt" >&2
+      exit 1
+    fi
+    curl -fsSL "${BASE}/${ASSET}" | tar xz
     sudo mv layerlint /usr/local/bin/
 ```
 

@@ -10,7 +10,7 @@ const Hero = () => {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
+          transition={{ duration: 0.3 }}
         >        
 
           <h1 className="text-6xl md:text-7xl lg:text-8xl font-serif mb-8 text-gray-900 leading-tight">
@@ -58,8 +58,8 @@ const Hero = () => {
             ].map((stat, idx) => (
               <motion.div
                 key={idx}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ y: 20 }}
+                animate={{ y: 0 }}
                 transition={{ delay: 0.4 + idx * 0.1 }}
                 className="text-center"
               >

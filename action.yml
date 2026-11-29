@@ -76,11 +76,21 @@ runs:
           BINARY="layerlint"
         fi
 
-        ASSET="layerlint_${VERSION}_${OS_NAME}_${ARCH_NAME}.${EXT}"
+        EXPECTED_ASSET="layerlint_${VERSION}_${OS_NAME}_${ARCH_NAME}.${EXT}"
         BASE="https://github.com/${REPO}/releases/download/${TAG}"
         cd "$BIN_DIR"
-        curl -fsSL "${BASE}/${ASSET}" -o "$ASSET"
         curl -fsSL "${BASE}/checksums.txt" -o checksums.txt
+
+        # Releases up to v2.0.0 used layerLint_*; resolve the real name from
+        # checksums.txt so either casing works (GitHub URLs are case-sensitive).
+        . "${GITHUB_ACTION_PATH}/scripts/asset-name.sh"
+        ASSET=$(find_asset_name checksums.txt "$EXPECTED_ASSET")
+        if [ -z "$ASSET" ]; then
+          echo "No asset matching ${EXPECTED_ASSET} in checksums.txt. Listed names:" >&2
+          awk '{ print "  " $2 }' checksums.txt >&2
+          exit 1
+        fi
+        curl -fsSL "${BASE}/${ASSET}" -o "$ASSET"
 
         EXPECTED=$(awk -v f="$ASSET" '$2 == f { print $1; exit }' checksums.txt)
         if [ -z "$EXPECTED" ]; then

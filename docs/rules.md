@@ -3,7 +3,7 @@
 What LayerLint checks for and why it matters. This file is generated from
 `internal/rules/meta.go`; run `make gen-rules` after changing rule metadata.
 
-Rule IDs use the form `dockerfile/<kebab-name>`. Per-rule pages live at
+Rule IDs use the form `dockerfile/<kebab-name>`. Rule pages live at
 `https://layerlint.in/rules/<kebab-name>`.
 
 ## broad-copy-before-deps

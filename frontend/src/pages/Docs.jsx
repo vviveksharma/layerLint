@@ -56,6 +56,7 @@ function Docs() {
                 onClick={() => setSidebarOpen(!sidebarOpen)}
                 aria-label={sidebarOpen ? 'Close rule navigation' : 'Open rule navigation'}
                 aria-expanded={sidebarOpen}
+                aria-controls="rule-navigation"
                 className="lg:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors"
               >
                 {sidebarOpen ? <FiX size={24} /> : <FiMenu size={24} />}
@@ -87,6 +88,7 @@ function Docs() {
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex gap-8">
           <aside
+            id="rule-navigation"
             className={`${sidebarOpen ? 'block' : 'hidden'} lg:block fixed lg:sticky top-20 left-0 w-80 max-w-[calc(100vw-2rem)] h-[calc(100vh-5rem)] bg-white rounded-lg border border-gray-200 p-6 overflow-y-auto z-30 lg:z-0`}
           >
             <div className="mb-6">
@@ -145,7 +147,7 @@ function Docs() {
             </div>
           </aside>
 
-          <main className="flex-1 min-w-0 max-w-4xl">
+          <main id="main" className="flex-1 min-w-0 max-w-4xl">
             <article className="bg-white rounded-lg border border-gray-200 p-8 lg:p-12">
               <div className="mb-6">
                 <div className="flex items-center gap-3 mb-4 flex-wrap">
@@ -183,18 +185,18 @@ function Docs() {
                   <div className="grid md:grid-cols-2 gap-6">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-3">
-                        <span className="text-sm font-semibold text-red-600">&times; Bad Practice</span>
+                        <span className="text-sm font-semibold text-red-800">&times; Bad Practice</span>
                       </div>
-                      <pre className="bg-red-50 border border-red-200 rounded-lg p-4 overflow-x-auto max-w-full text-sm">
+                      <pre tabIndex={0} role="region" aria-label="Bad Dockerfile example" className="bg-red-50 border border-red-200 rounded-lg p-4 overflow-x-auto max-w-full text-sm">
                         <code className="language-dockerfile text-red-900 font-mono">{selectedRule.badExample}</code>
                       </pre>
                     </div>
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-3">
-                        <span className="text-sm font-semibold text-green-600">&#10003; Good Practice</span>
+                        <span className="text-sm font-semibold text-green-800">&#10003; Good Practice</span>
                       </div>
-                      <pre className="bg-green-50 border border-green-200 rounded-lg p-4 overflow-x-auto max-w-full text-sm">
+                      <pre tabIndex={0} role="region" aria-label="Good Dockerfile example" className="bg-green-50 border border-green-200 rounded-lg p-4 overflow-x-auto max-w-full text-sm">
                         <code className="language-dockerfile text-green-900 font-mono">{selectedRule.goodExample}</code>
                       </pre>
                     </div>

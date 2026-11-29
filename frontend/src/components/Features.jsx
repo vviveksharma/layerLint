@@ -10,7 +10,7 @@ const Features = () => {
     {
       icon: FiZap,
       title: 'Lightning Fast Analysis',
-      description: 'Static analysis without building images. Get results in milliseconds, not minutes.'
+      description: 'Static analysis without building images. Runs without building the image.'
     },
     {
       icon: FiShield,
@@ -35,7 +35,7 @@ const Features = () => {
     {
       icon: FiClock,
       title: 'Real-time Feedback',
-      description: 'Instant suggestions with precise line numbers and actionable fixes.'
+      description: 'Precise line numbers and actionable fixes.'
     }
   ]
 

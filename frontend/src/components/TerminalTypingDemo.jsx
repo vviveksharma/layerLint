@@ -1,19 +1,52 @@
 import React, { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { FiTerminal, FiCheckCircle, FiAlertTriangle } from 'react-icons/fi'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { FiTerminal } from 'react-icons/fi'
 
 const TerminalTypingDemo = () => {
-  const [step, setStep] = useState(0)
-  const [typedCommand, setTypedCommand] = useState('')
+  const shouldReduceMotion = useReducedMotion()
+  const command = 'layerlint scan .'
+  const [step, setStep] = useState(shouldReduceMotion ? 2 : 0)
+  const [typedCommand, setTypedCommand] = useState(shouldReduceMotion ? command : '')
 
-  const command = 'layerlint scan --dockerfile Dockerfile'
-  const scanResults = [
-    { severity: 'high', message: 'Broad COPY before dependencies detected', file: 'Dockerfile:5' },
-    { severity: 'medium', message: 'Missing cache mount for npm install', file: 'Dockerfile:8' },
-    { severity: 'low', message: 'Consider pinning base image version', file: 'Dockerfile:1' }
-  ]
+  const cliOutput = `LayerLint found 4 issue(s)
+
+HIGH Dockerfile:5
+Dependency install runs after broad source copy
+
+This dependency step runs after a broad COPY/ADD, so source changes can invalidate the dependency cache.
+
+Suggestion:
+Copy dependency manifests first, install dependencies, then copy the rest of the source.
+
+MEDIUM Dockerfile:1
+.dockerignore file is missing
+
+This Dockerfile has no adjacent .dockerignore, so unnecessary files may be sent in the build context.
+
+Suggestion:
+Add a .dockerignore file to exclude files like .git, node_modules, build output, logs, and secrets.
+
+LOW Dockerfile:5
+Build or dependency step does not use a cache mount
+
+This RUN step could reuse BuildKit cache, but no --mount=type=cache is configured.
+
+Suggestion:
+Add a BuildKit cache mount for compiler or package-manager cache directories.
+
+LOW Dockerfile:6
+Build or dependency step does not use a cache mount
+
+This RUN step could reuse BuildKit cache, but no --mount=type=cache is configured.
+
+Suggestion:
+Add a BuildKit cache mount for compiler or package-manager cache directories.
+
+Error: found issues at or above "medium" severity`
 
   useEffect(() => {
+    if (shouldReduceMotion) return
+
     if (step === 0) {
       if (typedCommand.length < command.length) {
         const timeout = setTimeout(() => {
@@ -37,7 +70,7 @@ const TerminalTypingDemo = () => {
       }, 4000)
       return () => clearTimeout(timeout)
     }
-  }, [step, typedCommand])
+  }, [step, typedCommand, shouldReduceMotion])
 
   return (
     <section id="demo" className="py-24 px-6">
@@ -92,39 +125,8 @@ const TerminalTypingDemo = () => {
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="space-y-3"
                 >
-                  <div className="text-gray-400 mb-4">
-                    <span className="text-blue-400">LayerLint</span> v2.0.0 - Docker Layer Cache Optimizer
-                  </div>
-
-                  <div className="text-yellow-400 font-semibold mb-3">
-                    Found 3 optimization opportunities
-                  </div>
-
-                  {scanResults.map((result, idx) => (
-                    <motion.div
-                      key={idx}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: idx * 0.15 }}
-                      className={`pl-4 py-2 border-l-2 ${
-                        result.severity === 'high'
-                          ? 'border-red-500 text-red-400'
-                          : result.severity === 'medium'
-                          ? 'border-yellow-500 text-yellow-400'
-                          : 'border-blue-500 text-blue-400'
-                      }`}
-                    >
-                      <div className="flex items-start gap-2">
-                        <FiAlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
-                        <div>
-                          <div className="font-semibold">{result.message}</div>
-                          <div className="text-gray-500 text-xs mt-1">{result.file}</div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  ))}
+                  <div className="text-gray-300 whitespace-pre-wrap">{cliOutput}</div>
                 </motion.div>
               )}
 

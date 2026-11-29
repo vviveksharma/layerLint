@@ -6,6 +6,8 @@ set -eu
 #
 # Asset naming (must match .goreleaser.yml project_name + name_template):
 #   layerlint_<version>_<Os>_<Arch>.tar.gz|zip
+# Releases up to v2.0.0 used layerLint_* (capital L); both casings are supported
+# because the exact name is looked up case-insensitively in checksums.txt.
 # Example: layerlint_1.0.0_Linux_x86_64.tar.gz
 
 REPO="vviveksharma/layerLint"
@@ -60,6 +62,24 @@ fetch_body() {
   fi
 }
 
+# Prints the matching asset name from checksums.txt, or nothing when absent.
+# Keep in sync with scripts/asset-name.sh (checked by scripts/test-asset-resolution.sh).
+find_asset_name() {
+  checksums=$1
+  expected=$2
+  want=$(printf '%s' "$expected" | tr 'A-Z' 'a-z')
+  awk -v want="$want" '
+    {
+      name = $2
+      sub(/\r$/, "", name)
+      if (tolower(name) == want) {
+        print name
+        exit
+      }
+    }
+  ' "$checksums"
+}
+
 echo "Resolving latest LayerLint release..."
 RELEASE_JSON=$(fetch_body "$GITHUB_API") || {
   echo "Error: failed to query GitHub releases API" >&2
@@ -79,23 +99,31 @@ else
   ARCHIVE_EXT="tar.gz"
 fi
 
-ASSET_NAME="${BINARY_NAME}_${VERSION}_${OS}_${ARCH}.${ARCHIVE_EXT}"
-ASSET_URL="${DOWNLOAD_BASE}/${TAG}/${ASSET_NAME}"
+EXPECTED_ASSET="${BINARY_NAME}_${VERSION}_${OS}_${ARCH}.${ARCHIVE_EXT}"
 CHECKSUMS_URL="${DOWNLOAD_BASE}/${TAG}/checksums.txt"
 
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT INT TERM
 cd "$TMP_DIR"
 
-echo "Downloading ${ASSET_NAME}..."
-download "$ASSET_URL" "$ASSET_NAME" || {
-  echo "Error: failed to download ${ASSET_URL}" >&2
-  exit 1
-}
-
 echo "Downloading checksums.txt..."
 download "$CHECKSUMS_URL" checksums.txt || {
   echo "Error: failed to download checksums.txt from ${CHECKSUMS_URL}" >&2
+  exit 1
+}
+
+ASSET_NAME=$(find_asset_name checksums.txt "$EXPECTED_ASSET")
+if [ -z "$ASSET_NAME" ]; then
+  echo "Error: no asset matching ${EXPECTED_ASSET} found in checksums.txt" >&2
+  echo "Names listed in checksums.txt:" >&2
+  awk '{ print "  " $2 }' checksums.txt >&2
+  exit 1
+fi
+ASSET_URL="${DOWNLOAD_BASE}/${TAG}/${ASSET_NAME}"
+
+echo "Downloading ${ASSET_NAME}..."
+download "$ASSET_URL" "$ASSET_NAME" || {
+  echo "Error: failed to download ${ASSET_URL}" >&2
   exit 1
 }
 

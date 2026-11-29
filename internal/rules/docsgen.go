@@ -14,7 +14,7 @@ func RenderMarkdown() string {
 	b.WriteString("# Rules\n\n")
 	b.WriteString("What LayerLint checks for and why it matters. This file is generated from\n")
 	b.WriteString("`internal/rules/meta.go`; run `make gen-rules` after changing rule metadata.\n\n")
-	b.WriteString("Rule IDs use the form `dockerfile/<kebab-name>`. Per-rule pages live at\n")
+	b.WriteString("Rule IDs use the form `dockerfile/<kebab-name>`. Rule pages live at\n")
 	b.WriteString("`https://layerlint.in/rules/<kebab-name>`.\n")
 
 	for _, m := range AllMeta() {

@@ -1,25 +1,18 @@
-name: Backend Verify
+name: Verify
 
 on:
   pull_request:
-    paths:
-      - "**.go"
-      - "go.mod"
-      - "go.sum"
-      - ".github/workflows/verify.yml"
   push:
     branches:
       - main
-    paths:
-      - "**.go"
-      - "go.mod"
-      - "go.sum"
-      - ".github/workflows/verify.yml"
+
+permissions:
+  contents: read
 
 jobs:
-  test-backend:
+  backend:
+    name: Backend checks
     runs-on: ubuntu-latest
-    name: Run backend test cases
 
     steps:
       - name: Checkout code
@@ -28,8 +21,76 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.27.3"
+          go-version-file: go.mod
           cache: true
+
+      - name: Check gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::These Go files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
 
       - name: Run Go tests
         run: go test ./...
+
+      - name: Check generated rules
+        run: make check-rules
+
+  frontend:
+    name: Frontend build and accessibility
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Check built metadata
+        run: |
+          if grep -RInE 'Per-rule pages|Keywords:|name="keywords"' dist; then
+            echo "::error::Forbidden content found in frontend/dist"
+            exit 1
+          fi
+          if ! grep -q 'noindex' dist/404.html; then
+            echo "::error::frontend/dist/404.html is missing noindex"
+            exit 1
+          fi
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run accessibility checks
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/layerlint-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          npm run test:a11y

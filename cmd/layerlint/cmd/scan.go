@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/vviveksharma/layerLint/internal/discover"
@@ -10,6 +9,7 @@ import (
 	"github.com/vviveksharma/layerLint/internal/models"
 	"github.com/vviveksharma/layerLint/internal/report"
 	"github.com/vviveksharma/layerLint/internal/scanner"
+	"github.com/vviveksharma/layerLint/internal/severity"
 )
 
 var (
@@ -73,7 +73,7 @@ Exit codes:
 			return exitErr(fmt.Sprintf("failed to generate report: %v", err))
 		}
 
-		if shouldFail(allFindings, failOnSeverity) {
+		if severity.ShouldFail(allFindings, failOnSeverity) {
 			return exitFindings(fmt.Sprintf("found issues at or above %q severity", failOnSeverity))
 		}
 		return nil
@@ -93,32 +93,6 @@ func collectTargets(args []string) ([]string, error) {
 		return nil, fmt.Errorf("provide a path or --dockerfile")
 	}
 	return discover.ResolveTargets(paths)
-}
-
-func shouldFail(findings []models.Finding, threshold string) bool {
-	if len(findings) == 0 {
-		return false
-	}
-
-	severityLevels := map[string]int{
-		"low":    1,
-		"medium": 2,
-		"high":   3,
-	}
-
-	threshold = strings.ToLower(threshold)
-	thresholdLevel, ok := severityLevels[threshold]
-	if !ok {
-		// Unknown threshold: treat as medium.
-		thresholdLevel = 2
-	}
-
-	for _, f := range findings {
-		if severityLevels[strings.ToLower(f.Severity)] >= thresholdLevel {
-			return true
-		}
-	}
-	return false
 }
 
 func init() {

@@ -2,9 +2,12 @@ import React, { useState, useEffect } from 'react'
 import { motion, useMotionValue, useTransform, animate } from 'framer-motion'
 import { FiClock, FiZap, FiTrendingDown } from 'react-icons/fi'
 
+const BASELINE_SECONDS = 45
+const MIN_SECONDS = 3
+
 const BuildTimePredictor = () => {
   const [selectedRules, setSelectedRules] = useState([])
-  const buildTime = useMotionValue(45)
+  const buildTime = useMotionValue(BASELINE_SECONDS)
   const displayTime = useTransform(buildTime, (value) => Math.round(value))
 
   const rules = [
@@ -20,7 +23,7 @@ const BuildTimePredictor = () => {
       return sum + (rule?.savings || 0)
     }, 0)
 
-    const newTime = Math.max(3, 45 - totalSavings)
+    const newTime = Math.max(MIN_SECONDS, BASELINE_SECONDS - totalSavings)
     
     animate(buildTime, newTime, {
       duration: 0.8,
@@ -41,7 +44,7 @@ const BuildTimePredictor = () => {
     return sum + (rule?.savings || 0)
   }, 0)
 
-  const savingsPercentage = Math.round((totalSavings / 45) * 100)
+  const savingsPercentage = Math.round((totalSavings / BASELINE_SECONDS) * 100)
 
   return (
     <section className="py-24 px-6 bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
@@ -125,10 +128,15 @@ const BuildTimePredictor = () => {
               </div>
 
               <div className="relative mb-6">
+                <p className="text-xs uppercase tracking-wide text-gray-400 mb-2">Illustrative estimate</p>
                 <motion.div className="text-7xl font-bold text-white font-mono">
                   00:<motion.span>{displayTime}</motion.span>
                 </motion.div>
                 <span className="text-gray-400 text-sm">seconds</span>
+                <p className="text-xs text-gray-400 mt-3 leading-relaxed">
+                  Assumes a {BASELINE_SECONDS}s baseline, a {MIN_SECONDS}s minimum, and fixed savings:
+                  {' '}{rules.map((rule) => `${rule.name} ${rule.savings}s`).join(', ')}.
+                </p>
               </div>
 
               {totalSavings > 0 && (
@@ -140,7 +148,7 @@ const BuildTimePredictor = () => {
                   <div className="flex items-center justify-between p-4 bg-green-500/10 rounded-xl border border-green-500/30">
                     <div className="flex items-center gap-2">
                       <FiZap className="text-green-400" size={20} />
-                      <span className="text-green-400 font-semibold">Time Saved</span>
+                      <span className="text-green-400 font-semibold">Estimated time saved</span>
                     </div>
                     <span className="text-2xl font-bold text-green-400">{totalSavings}s</span>
                   </div>

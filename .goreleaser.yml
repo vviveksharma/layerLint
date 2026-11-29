@@ -30,7 +30,7 @@ builds:
         goarch: arm64
     ldflags:
       - -s -w
-      - -X main.version=v{{.Version}}
+      - -X main.version={{.Tag}}
       - -X main.commit={{.Commit}}
       - -X main.date={{.Date}}
     flags:
@@ -126,6 +126,8 @@ release:
 
 homebrew_casks:
   - name: layerlint
+    # auto skips cask upload for prerelease tags; stable tags still upload.
+    skip_upload: auto
     repository:
       owner: vviveksharma
       name: homebrew-tap

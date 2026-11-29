@@ -12,20 +12,30 @@ import (
 	"github.com/vviveksharma/layerLint/internal/models"
 	"github.com/vviveksharma/layerLint/internal/rules"
 	"github.com/vviveksharma/layerLint/internal/scanner"
+	"github.com/vviveksharma/layerLint/internal/severity"
 )
 
 type ScanPathInput struct {
-	Paths []string `json:"paths" jsonschema:"Files or directories to scan recursively for Dockerfiles"`
+	Paths          []string `json:"paths" jsonschema:"Files or directories to scan recursively for Dockerfiles"`
+	FailOnSeverity string   `json:"fail_on_severity,omitempty" jsonschema:"Minimum severity that fails the scan: low, medium, or high (default medium)"`
 }
 
 type LintContentInput struct {
-	Content string `json:"content" jsonschema:"Raw Dockerfile content to validate before writing to disk"`
+	Content        string `json:"content" jsonschema:"Raw Dockerfile content to validate before writing to disk"`
+	FailOnSeverity string `json:"fail_on_severity,omitempty" jsonschema:"Minimum severity that fails the scan: low, medium, or high (default medium)"`
+}
+
+type ScanError struct {
+	File  string `json:"file"`
+	Error string `json:"error"`
 }
 
 type ScanOutput struct {
 	ScannedFiles []string         `json:"scanned_files"`
+	Errors       []ScanError      `json:"errors"`
 	FindingCount int              `json:"finding_count"`
 	Passed       bool             `json:"passed"`
+	Threshold    string           `json:"threshold"`
 	Findings     []models.Finding `json:"findings"`
 }
 
@@ -67,7 +77,7 @@ func NewServer(version string) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:         "scan_path",
-		Description:  "Recursively discover and lint Dockerfiles at the given file or directory paths for Docker layer caching anti-patterns.",
+		Description:  "Recursively discover and lint Dockerfiles at the given file or directory paths for Docker layer caching anti-patterns. Unparsable files are reported in errors while the rest are still scanned. passed is true when no finding meets fail_on_severity (default medium).",
 		Annotations:  readOnlyAnnotations(),
 		InputSchema:  schemaFor[ScanPathInput](),
 		OutputSchema: schemaFor[ScanOutput](),
@@ -75,7 +85,7 @@ func NewServer(version string) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:         "lint_dockerfile",
-		Description:  "Lint raw Dockerfile content directly in memory before saving or committing.",
+		Description:  "Lint raw Dockerfile content directly in memory before saving or committing. passed is true when no finding meets fail_on_severity (default medium).",
 		Annotations:  readOnlyAnnotations(),
 		InputSchema:  schemaFor[LintContentInput](),
 		OutputSchema: schemaFor[ScanOutput](),
@@ -83,7 +93,7 @@ func NewServer(version string) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:         "list_rules",
-		Description:  "List all built-in LayerLint rules with IDs, severities, titles, and descriptions.",
+		Description:  "List all built-in LayerLint rules with compact summaries: ID, slug, severities, title, description, why, impact, fix, and category. Code examples are omitted.",
 		Annotations:  readOnlyAnnotations(),
 		InputSchema:  schemaFor[ListRulesInput](),
 		OutputSchema: schemaFor[ListRulesOutput](),
@@ -91,10 +101,10 @@ func NewServer(version string) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:         "explain_rule",
-		Description:  "Get detailed explanation, bad example, and good example for a specific LayerLint rule ID.",
+		Description:  "Get one LayerLint rule by ID or slug, including its full metadata and non-empty bad_example and good_example Dockerfile snippets.",
 		Annotations:  readOnlyAnnotations(),
 		InputSchema:  schemaFor[ExplainRuleInput](),
-		OutputSchema: schemaFor[RuleSummary](),
+		OutputSchema: schemaFor[rules.Meta](),
 	}, handleExplainRule)
 
 	return server
@@ -141,11 +151,16 @@ func portableSliceSchemas() map[reflect.Type]*jsonschema.Schema {
 	if err != nil {
 		panic(fmt.Sprintf("mcp: build rule summary schema: %v", err))
 	}
+	scanError, err := jsonschema.ForType(reflect.TypeFor[ScanError](), base)
+	if err != nil {
+		panic(fmt.Sprintf("mcp: build scan error schema: %v", err))
+	}
 
 	return map[reflect.Type]*jsonschema.Schema{
 		reflect.TypeFor[[]string]():         stringArray,
 		reflect.TypeFor[[]models.Finding](): {Type: "array", Items: finding},
 		reflect.TypeFor[[]RuleSummary]():    {Type: "array", Items: summary},
+		reflect.TypeFor[[]ScanError]():      {Type: "array", Items: scanError},
 	}
 }
 
@@ -164,19 +179,26 @@ func handleScanPath(
 		return nil, ScanOutput{}, fmt.Errorf("failed to resolve targets: %w", err)
 	}
 
+	threshold := severity.Normalize(in.FailOnSeverity)
 	allFindings := make([]models.Finding, 0)
+	scannedFiles := make([]string, 0, len(targets))
+	scanErrors := make([]ScanError, 0)
 	for _, target := range targets {
 		instructions, err := dockerfile.Parse(target)
 		if err != nil {
-			return nil, ScanOutput{}, fmt.Errorf("failed to parse %s: %w", target, err)
+			scanErrors = append(scanErrors, ScanError{File: target, Error: err.Error()})
+			continue
 		}
+		scannedFiles = append(scannedFiles, target)
 		allFindings = append(allFindings, scanner.ScanDockerfile(target, instructions)...)
 	}
 
 	return nil, ScanOutput{
-		ScannedFiles: targets,
+		ScannedFiles: scannedFiles,
+		Errors:       scanErrors,
 		FindingCount: len(allFindings),
-		Passed:       len(allFindings) == 0,
+		Passed:       !severity.ShouldFail(allFindings, threshold),
+		Threshold:    threshold,
 		Findings:     allFindings,
 	}, nil
 }
@@ -201,11 +223,14 @@ func handleLintContent(
 	if findings == nil {
 		findings = make([]models.Finding, 0)
 	}
+	threshold := severity.Normalize(in.FailOnSeverity)
 
 	return nil, ScanOutput{
 		ScannedFiles: []string{"Dockerfile"},
+		Errors:       make([]ScanError, 0),
 		FindingCount: len(findings),
-		Passed:       len(findings) == 0,
+		Passed:       !severity.ShouldFail(findings, threshold),
+		Threshold:    threshold,
 		Findings:     findings,
 	}, nil
 }
@@ -243,10 +268,10 @@ func handleExplainRule(
 	ctx context.Context,
 	req *mcp.CallToolRequest,
 	in ExplainRuleInput,
-) (*mcp.CallToolResult, RuleSummary, error) {
+) (*mcp.CallToolResult, rules.Meta, error) {
 	meta, ok := rules.LookupMeta(in.RuleID)
 	if !ok {
-		return nil, RuleSummary{}, fmt.Errorf("unknown rule %q", in.RuleID)
+		return nil, rules.Meta{}, fmt.Errorf("unknown rule %q", in.RuleID)
 	}
-	return nil, summaryFor(meta), nil
+	return nil, meta, nil
 }

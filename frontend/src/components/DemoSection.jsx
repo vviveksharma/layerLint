@@ -102,7 +102,7 @@ repos:
                     : 'text-gray-500 hover:text-gray-900'
                 }`}
               >
-                <tab.icon size={18} />
+                <tab.icon aria-hidden="true" size={18} />
                 {tab.label}
                 {activeTab === tab.id && (
                   <motion.div
@@ -116,14 +116,17 @@ repos:
 
           <div className="relative">
             <button
+              type="button"
               onClick={copyToClipboard}
+              aria-label="Copy command"
               className="absolute top-4 right-4 z-10 p-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors"
             >
-              {copied ? <FiCheck className="text-gray-900" size={18} /> : <FiCopy className="text-gray-600" size={18} />}
+              {copied ? <FiCheck aria-hidden="true" className="text-gray-900" size={18} /> : <FiCopy aria-hidden="true" className="text-gray-600" size={18} />}
             </button>
+            <span aria-live="polite" className="sr-only">{copied ? 'Copied' : ''}</span>
             
-            <div className="p-8 font-mono text-sm bg-gray-50 overflow-x-auto">
-              <pre className="text-gray-800">
+            <div className="p-8 font-mono text-sm bg-gray-50">
+              <pre tabIndex={0} role="region" aria-label="Demo commands" className="text-gray-800 overflow-x-auto">
                 <code>{demoCommands[activeTab]}</code>
               </pre>
             </div>
