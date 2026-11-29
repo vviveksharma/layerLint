@@ -126,17 +126,21 @@ release:
 
 homebrew_casks:
   - name: layerlint
-    # auto skips cask upload for prerelease tags; stable tags still upload.
     skip_upload: auto
+
     repository:
       owner: vviveksharma
       name: homebrew-tap
+      branch: main
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+
     homepage: "https://layerlint.in"
     description: "Dockerfile linter for Docker layer caching anti-patterns"
     license: "MIT"
+
     binaries:
       - layerlint
-    # Unsigned binary: clear quarantine on macOS after install.
+
     hooks:
       post:
         install_steps: |
