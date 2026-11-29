@@ -1,4 +1,3 @@
-
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.vviveksharma/layerlint",
@@ -9,11 +8,11 @@
     "source": "github"
   },
   "websiteUrl": "https://layerlint.in",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/vviveksharma/layerlint:3.0.0",
+      "identifier": "ghcr.io/vviveksharma/layerlint:3.0.1",
       "runtimeHint": "docker",
       "runtimeArguments": [
         {
