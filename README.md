@@ -174,7 +174,7 @@ LayerLint can also run as a containerized MCP server.
 Pull the image:
 
 ```bash
-docker pull ghcr.io/vviveksharma/layerlint:3.0.0
+docker pull ghcr.io/vviveksharma/layerlint:3.0.1
 ```
 
 Start the MCP server:
@@ -183,7 +183,7 @@ Start the MCP server:
 docker run -i --rm \
   -v "$PWD":/work:ro \
   -w /work \
-  ghcr.io/vviveksharma/layerlint:3.0.0 \
+  ghcr.io/vviveksharma/layerlint:3.0.1 \
   mcp
 ```
 
@@ -204,7 +204,7 @@ Configure your MCP client:
         "/absolute/path/to/project:/work:ro",
         "-w",
         "/work",
-        "ghcr.io/vviveksharma/layerlint:3.0.0",
+        "ghcr.io/vviveksharma/layerlint:3.0.1",
         "mcp"
       ]
     }
