@@ -15,17 +15,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Update version in file
+      - name: Update version in version.go
         env:
-          # Strips a leading 'v' if your tag is 'v1.2.0' and you want '1.2.0'. 
-          # Use ${{ github.event.release.tag_name }} directly if you want the 'v' included.
+          # Keep the tag as-is (for example v2.0.0) so `layerlint version`
+          # matches the release tag, including the leading v.
           VERSION: ${{ github.event.release.tag_name }}
         run: |
-          # OPTION A: Overwrite the entire file with just the version string
-          echo "$VERSION" > path/to/your/version.txt
-
-          # OPTION B: Replace a specific line/key inside a config file (e.g., Go constant, YAML, or JSON)
-          # sed -i "s/^version = .*/version = \"$VERSION\"/" path/to/your/config.toml
+          sed -i "s|^var version = .*|var version = \"$VERSION\"|" cmd/layerlint/cmd/version.go
+          grep -n '^var version' cmd/layerlint/cmd/version.go
 
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v8

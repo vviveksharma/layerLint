@@ -27,7 +27,7 @@ func (r WgetCurlWithoutChecksum) Check(file string, instructions []models.Instru
 		if !hasChecksumVerification(ins.Args) {
 			findings = append(findings, models.Finding{
 				RuleID:     r.ID(),
-				Severity:   "high",
+				Severity:   SeverityHigh,
 				File:       file,
 				Line:       ins.Line,
 				Title:      "Binary downloaded without checksum verification",

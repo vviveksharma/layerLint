@@ -9,7 +9,7 @@ func TestAllMetaCoversDefaultRules(t *testing.T) {
 	}
 	seen := map[string]struct{}{}
 	for _, m := range metas {
-		if m.ID == "" || m.Severity == "" || m.Title == "" {
+		if m.ID == "" || m.DefaultSeverity == "" || m.Title == "" {
 			t.Fatalf("incomplete meta: %+v", m)
 		}
 		if _, ok := seen[m.ID]; ok {

@@ -23,7 +23,7 @@ func (r MissingDockerIgnore) Check(file string, instructions []models.Instructio
 	return []models.Finding{
 		{
 			RuleID:   r.ID(),
-			Severity: "medium",
+			Severity: SeverityMedium,
 			File:     file,
 			Line:     1,
 			Title:    ".dockerignore file is missing",

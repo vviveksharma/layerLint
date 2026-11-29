@@ -40,7 +40,7 @@ func (r MissingHealthcheck) Check(file string, instructions []models.Instruction
 	if hasEntrypoint && hasExpose && !hasHealthcheck {
 		findings = append(findings, models.Finding{
 			RuleID:     r.ID(),
-			Severity:   "medium",
+			Severity:   SeverityMedium,
 			File:       file,
 			Line:       lastEntrypointLine,
 			Title:      "Missing HEALTHCHECK instruction",

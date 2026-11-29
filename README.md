@@ -75,6 +75,33 @@ layerlint version
 
 JSON schema: [docs/schema/report.schema.json](docs/schema/report.schema.json)
 
+## MCP
+
+LayerLint ships a read-only Model Context Protocol server over stdio. It exposes
+`scan_path`, `lint_dockerfile`, `list_rules`, and `explain_rule` to AI coding
+agents. See [mcp_tools.md](mcp_tools.md) for every command with real server
+responses.
+
+Claude Desktop / Cursor:
+
+```json
+{"mcpServers":{"layerlint":{"command":"layerlint","args":["mcp"]}}}
+```
+
+Claude Code:
+
+```bash
+claude mcp add layerlint -- layerlint mcp
+```
+
+Codex (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.layerlint]
+command = "layerlint"
+args = ["mcp"]
+```
+
 ## LayerLint vs Hadolint vs Dive
 
 | Tool | What it does | When to use it |

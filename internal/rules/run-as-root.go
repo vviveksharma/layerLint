@@ -37,7 +37,7 @@ func (r RunAsRoot) Check(file string, instructions []models.Instruction) []model
 	if !userSet && entrypointLine > 0 {
 		findings = append(findings, models.Finding{
 			RuleID:     r.ID(),
-			Severity:   "high",
+			Severity:   SeverityHigh,
 			File:       file,
 			Line:       entrypointLine,
 			Title:      "Container runs as root",

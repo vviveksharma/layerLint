@@ -36,7 +36,7 @@ func (r UnpinnedBaseImageTag) Check(file string, instructions []models.Instructi
 		if isUnpinnedImage(imageName) {
 			findings = append(findings, models.Finding{
 				RuleID:		r.ID(),
-				Severity:	"medium",
+				Severity:	SeverityMedium,
 				File:		file,
 				Line:		ins.Line,
 				Title:		"Unpinned base image tag detected",

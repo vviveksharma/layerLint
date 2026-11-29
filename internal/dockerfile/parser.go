@@ -1,6 +1,7 @@
 package dockerfile
 
 import (
+	"io"
 	"os"
 	"strings"
 
@@ -15,7 +16,17 @@ func Parse(path string) ([]models.Instruction, error) {
 	}
 	defer file.Close()
 
-	result, err := parser.Parse(file)
+	return parseReader(file)
+}
+
+// ParseContent parses Dockerfile content held in memory. It never touches the
+// filesystem, so callers can lint unsaved input without a temp file.
+func ParseContent(content string) ([]models.Instruction, error) {
+	return parseReader(strings.NewReader(content))
+}
+
+func parseReader(r io.Reader) ([]models.Instruction, error) {
+	result, err := parser.Parse(r)
 	if err != nil {
 		return nil, err
 	}

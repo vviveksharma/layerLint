@@ -3,9 +3,9 @@ package mcpserver
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
+	"reflect"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/vviveksharma/layerLint/internal/discover"
 	"github.com/vviveksharma/layerLint/internal/dockerfile"
@@ -31,8 +31,24 @@ type ScanOutput struct {
 
 type ListRulesInput struct{}
 
+// RuleSummary is the list_rules payload. It omits the bad/good examples to keep
+// list responses compact; use explain_rule to fetch a rule's examples.
+type RuleSummary struct {
+	ID                     string   `json:"id"`
+	Slug                   string   `json:"slug"`
+	DefaultSeverity        string   `json:"default_severity"`
+	SeveritiesEmitted      []string `json:"severities_emitted"`
+	Title                  string   `json:"title"`
+	Description            string   `json:"description"`
+	Why                    string   `json:"why"`
+	Impact                 string   `json:"impact"`
+	Fix                    string   `json:"fix"`
+	Category               string   `json:"category"`
+	NeedsFilesystemContext bool     `json:"needs_filesystem_context"`
+}
+
 type ListRulesOutput struct {
-	Rules []rules.Meta `json:"rules"`
+	Rules []RuleSummary `json:"rules"`
 }
 
 type ExplainRuleInput struct {
@@ -50,23 +66,35 @@ func NewServer(version string) *mcp.Server {
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        "scan_path",
-		Description: "Recursively discover and lint Dockerfiles at the given file or directory paths for Docker layer caching anti-patterns.",
+		Name:         "scan_path",
+		Description:  "Recursively discover and lint Dockerfiles at the given file or directory paths for Docker layer caching anti-patterns.",
+		Annotations:  readOnlyAnnotations(),
+		InputSchema:  schemaFor[ScanPathInput](),
+		OutputSchema: schemaFor[ScanOutput](),
 	}, handleScanPath)
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        "lint_dockerfile",
-		Description: "Lint raw Dockerfile content directly in memory before saving or committing.",
+		Name:         "lint_dockerfile",
+		Description:  "Lint raw Dockerfile content directly in memory before saving or committing.",
+		Annotations:  readOnlyAnnotations(),
+		InputSchema:  schemaFor[LintContentInput](),
+		OutputSchema: schemaFor[ScanOutput](),
 	}, handleLintContent)
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        "list_rules",
-		Description: "List all built-in LayerLint rules with IDs, severities, titles, and descriptions.",
+		Name:         "list_rules",
+		Description:  "List all built-in LayerLint rules with IDs, severities, titles, and descriptions.",
+		Annotations:  readOnlyAnnotations(),
+		InputSchema:  schemaFor[ListRulesInput](),
+		OutputSchema: schemaFor[ListRulesOutput](),
 	}, handleListRules)
 
 	mcp.AddTool(server, &mcp.Tool{
-		Name:        "explain_rule",
-		Description: "Get detailed explanation, bad example, and good example for a specific LayerLint rule ID.",
+		Name:         "explain_rule",
+		Description:  "Get detailed explanation, bad example, and good example for a specific LayerLint rule ID.",
+		Annotations:  readOnlyAnnotations(),
+		InputSchema:  schemaFor[ExplainRuleInput](),
+		OutputSchema: schemaFor[RuleSummary](),
 	}, handleExplainRule)
 
 	return server
@@ -74,6 +102,51 @@ func NewServer(version string) *mcp.Server {
 
 func RunStdio(ctx context.Context, version string) error {
 	return NewServer(version).Run(ctx, &mcp.StdioTransport{})
+}
+
+func readOnlyAnnotations() *mcp.ToolAnnotations {
+	return &mcp.ToolAnnotations{ReadOnlyHint: true}
+}
+
+// schemaFor builds a portable JSON Schema for T. The SDK's default inference
+// renders Go slices as ["null", "array"], which some MCP clients cannot map to
+// their single-type schema dialect. We replace every slice type used by the
+// tools with a plain, non-nullable array schema.
+func schemaFor[T any]() *jsonschema.Schema {
+	s, err := jsonschema.ForType(reflect.TypeFor[T](), &jsonschema.ForOptions{
+		TypeSchemas: portableSliceSchemas(),
+	})
+	if err != nil {
+		panic(fmt.Sprintf("mcp: build schema for %T: %v", *new(T), err))
+	}
+	return s
+}
+
+func portableSliceSchemas() map[reflect.Type]*jsonschema.Schema {
+	stringArray := &jsonschema.Schema{
+		Type:  "array",
+		Items: &jsonschema.Schema{Type: "string"},
+	}
+	base := &jsonschema.ForOptions{
+		TypeSchemas: map[reflect.Type]*jsonschema.Schema{
+			reflect.TypeFor[[]string](): stringArray,
+		},
+	}
+
+	finding, err := jsonschema.ForType(reflect.TypeFor[models.Finding](), base)
+	if err != nil {
+		panic(fmt.Sprintf("mcp: build finding schema: %v", err))
+	}
+	summary, err := jsonschema.ForType(reflect.TypeFor[RuleSummary](), base)
+	if err != nil {
+		panic(fmt.Sprintf("mcp: build rule summary schema: %v", err))
+	}
+
+	return map[reflect.Type]*jsonschema.Schema{
+		reflect.TypeFor[[]string]():         stringArray,
+		reflect.TypeFor[[]models.Finding](): {Type: "array", Items: finding},
+		reflect.TypeFor[[]RuleSummary]():    {Type: "array", Items: summary},
+	}
 }
 
 func handleScanPath(
@@ -117,23 +190,14 @@ func handleLintContent(
 		return nil, ScanOutput{}, fmt.Errorf("content cannot be empty")
 	}
 
-	tmpDir, err := os.MkdirTemp("", "layerlint-mcp-*")
-	if err != nil {
-		return nil, ScanOutput{}, fmt.Errorf("failed to create temp dir: %w", err)
-	}
-	defer os.RemoveAll(tmpDir)
-
-	tmpFile := filepath.Join(tmpDir, "Dockerfile")
-	if err := os.WriteFile(tmpFile, []byte(in.Content), 0600); err != nil {
-		return nil, ScanOutput{}, fmt.Errorf("failed to write temp Dockerfile: %w", err)
-	}
-
-	instructions, err := dockerfile.Parse(tmpFile)
+	instructions, err := dockerfile.ParseContent(in.Content)
 	if err != nil {
 		return nil, ScanOutput{}, fmt.Errorf("failed to parse Dockerfile: %w", err)
 	}
 
-	findings := scanner.ScanDockerfile(tmpFile, instructions)
+	// No temp file exists, so filesystem-dependent rules are skipped and every
+	// finding is attributed to the virtual "Dockerfile" path.
+	findings := scanner.ScanDockerfileContent(instructions)
 	if findings == nil {
 		findings = make([]models.Finding, 0)
 	}
@@ -151,19 +215,38 @@ func handleListRules(
 	req *mcp.CallToolRequest,
 	in ListRulesInput,
 ) (*mcp.CallToolResult, ListRulesOutput, error) {
-	return nil, ListRulesOutput{
-		Rules: rules.AllMeta(),
-	}, nil
+	metas := rules.AllMeta()
+	summaries := make([]RuleSummary, 0, len(metas))
+	for _, m := range metas {
+		summaries = append(summaries, summaryFor(m))
+	}
+	return nil, ListRulesOutput{Rules: summaries}, nil
+}
+
+func summaryFor(m rules.Meta) RuleSummary {
+	return RuleSummary{
+		ID:                     m.ID,
+		Slug:                   m.Slug,
+		DefaultSeverity:        m.DefaultSeverity,
+		SeveritiesEmitted:      m.SeveritiesEmitted,
+		Title:                  m.Title,
+		Description:            m.Description,
+		Why:                    m.Why,
+		Impact:                 m.Impact,
+		Fix:                    m.Fix,
+		Category:               m.Category,
+		NeedsFilesystemContext: m.NeedsFilesystemContext,
+	}
 }
 
 func handleExplainRule(
 	ctx context.Context,
 	req *mcp.CallToolRequest,
 	in ExplainRuleInput,
-) (*mcp.CallToolResult, rules.Meta, error) {
+) (*mcp.CallToolResult, RuleSummary, error) {
 	meta, ok := rules.LookupMeta(in.RuleID)
 	if !ok {
-		return nil, rules.Meta{}, fmt.Errorf("unknown rule %q", in.RuleID)
+		return nil, RuleSummary{}, fmt.Errorf("unknown rule %q", in.RuleID)
 	}
-	return nil, meta, nil
+	return nil, summaryFor(meta), nil
 }

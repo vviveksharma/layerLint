@@ -4,11 +4,12 @@ import (
 	"github.com/vviveksharma/layerLint/cmd/layerlint/cmd"
 )
 
-// Populated by GoReleaser ldflags (-X main.version=...).
+// Populated by GoReleaser ldflags (-X main.version=...). Empty defaults keep
+// the checked-in version in cmd/layerlint/cmd/version.go for local builds.
 var (
-	version = "dev"
-	commit  = "none"
-	date    = "unknown"
+	version = ""
+	commit  = ""
+	date    = ""
 )
 
 func main() {

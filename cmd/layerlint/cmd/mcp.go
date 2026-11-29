@@ -15,6 +15,6 @@ var mcpCmd = &cobra.Command{
 (Cursor, Claude Code, Codex, Ollama) can scan and lint Dockerfiles directly.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		log.SetOutput(os.Stderr)
-		return mcpserver.RunStdio(cmd.Context(), "v2.0.0") 
+		return mcpserver.RunStdio(cmd.Context(), version)
 	},
 }

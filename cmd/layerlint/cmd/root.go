@@ -10,9 +10,9 @@ import (
 )
 
 var (
-	version = "dev"
-	commit  = "none"
-	date    = "unknown"
+	// version is declared in version.go so the release workflow can update it.
+	commit = "none"
+	date   = "unknown"
 )
 
 var rootCmd = &cobra.Command{

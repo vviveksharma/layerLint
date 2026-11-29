@@ -1,17 +1,27 @@
 # Rules
 
-What LayerLint checks for and why it matters.
+What LayerLint checks for and why it matters. This file is generated from
+`internal/rules/meta.go`; run `make gen-rules` after changing rule metadata.
+
+Rule IDs use the form `dockerfile/<kebab-name>`. Per-rule pages live at
+`https://layerlint.in/rules/<kebab-name>`.
 
 ## broad-copy-before-deps
 
-**High Severity**
+**High severity** · Layer Caching
 
-The big one. Don't copy everything before installing dependencies.
+`dockerfile/broad-copy-before-deps`
+
+Copying the full source tree before installing dependencies invalidates the dependency cache on every code change.
+
+**Why it matters:** Dependency layers rebuild whenever any source file changes, even if dependency manifests did not.
+
+**Impact:** Every code change re-runs dependency installation, so CI feedback takes longer.
 
 Bad:
 ```dockerfile
 FROM node:18
-COPY . .        # Every code change = reinstall everything
+COPY . .
 RUN npm ci
 ```
 
@@ -19,22 +29,28 @@ Good:
 ```dockerfile
 FROM node:18
 COPY package.json package-lock.json ./
-RUN npm ci      # Only reinstalls if package files change
+RUN npm ci
 COPY . .
 ```
 
-Works for npm, go, pip, poetry, yarn, pnpm. Same idea - copy manifests first, install, then copy code.
+**Fix:** Copy only dependency manifests first, install dependencies, then copy the rest of the source.
 
 ## manifest-without-lockfile
 
-**High Severity**
+**High severity** · Reproducibility
 
-Running `npm ci` without `package-lock.json` or `go mod download` without `go.sum` defeats the point of lockfiles.
+`dockerfile/manifest-without-lockfile`
+
+Installing dependencies without copying the lockfile defeats reproducible builds.
+
+**Why it matters:** Without a lockfile, installs can resolve different versions between builds.
+
+**Impact:** Non-reproducible builds and version drift between environments.
 
 Bad:
 ```dockerfile
 COPY package.json ./
-RUN npm ci              # Where's package-lock.json?
+RUN npm ci
 ```
 
 Good:
@@ -43,33 +59,43 @@ COPY package.json package-lock.json ./
 RUN npm ci
 ```
 
-Lockfiles = reproducible builds. Don't skip them.
+**Fix:** Copy the lockfile alongside the manifest and install with npm ci or --frozen-lockfile.
 
 ## unpinned-base-image-tag
 
-**Medium Severity**
+**Medium severity** · Security & Stability
 
-Using `:latest` or no tag means your builds aren't reproducible.
+`dockerfile/unpinned-base-image-tag`
+
+Using :latest or an implicit latest tag makes builds non-reproducible.
+
+**Why it matters:** The image behind a moving tag can change without notice.
+
+**Impact:** Builds that worked yesterday can change or break today.
 
 Bad:
 ```dockerfile
 FROM node:latest
-FROM golang          # Implicit :latest
 ```
 
 Good:
 ```dockerfile
 FROM node:18.20.0
-FROM golang:1.22.3
 ```
 
-Pick a version and stick with it. Upgrade explicitly.
+**Fix:** Pin a specific version tag or a digest.
 
 ## copying-secrets-into-image
 
-**High Severity**
+**High severity** · Security
 
-Don't put secrets in images. Even if you delete them later, they're still in the layer history.
+`dockerfile/copying-secrets-into-image`
+
+Secrets copied into layers remain in image history even if deleted later.
+
+**Why it matters:** Copied files stay in earlier image layers even if a later instruction deletes them.
+
+**Impact:** Anyone with the image can extract credentials from layer history.
 
 Bad:
 ```dockerfile
@@ -79,80 +105,102 @@ COPY id_rsa /root/.ssh/
 
 Good:
 ```dockerfile
-# Build secrets (BuildKit)
 RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci
-
-# Or env vars at runtime
-docker run -e API_KEY=$API_KEY myapp
 ```
+
+**Fix:** Use BuildKit secrets (--mount=type=secret) or runtime environment variables.
 
 ## run-as-root
 
-**High Severity**
+**High severity** · Security
 
-Containers run as root by default. Don't let them.
+`dockerfile/run-as-root`
+
+Containers default to root. Prefer a non-root USER before CMD/ENTRYPOINT.
+
+**Why it matters:** A compromised process running as root has full container privileges.
+
+**Impact:** Container compromise becomes a host-level risk and can violate admission policies.
 
 Bad:
 ```dockerfile
 FROM node:18
-WORKDIR /app
-COPY . .
-CMD ["node", "server.js"]    # Runs as root
+CMD ["node", "server.js"]
 ```
 
 Good:
 ```dockerfile
 FROM node:18
 RUN adduser -S appuser
-WORKDIR /app
-COPY --chown=appuser:appuser . .
 USER appuser
 CMD ["node", "server.js"]
 ```
 
+**Fix:** Create a non-root user and set USER before CMD/ENTRYPOINT.
+
 ## missing-dockerignore
 
-**Medium Severity**
+**Medium severity** · Build Optimization
 
-No `.dockerignore` = sending everything to the build context. node_modules, .git, test files, all of it.
+`dockerfile/missing-dockerignore`
 
-Create `.dockerignore`:
+Without .dockerignore, the build context may include .git, node_modules, secrets, and other unnecessary files.
+
+**Why it matters:** Larger contexts slow builds and can leak sensitive files.
+
+**Impact:** Slower builds and a higher chance of copying secrets or build artifacts.
+
+Bad:
+```dockerfile
+# no .dockerignore next to the Dockerfile
 ```
+
+Good:
+```dockerfile
 node_modules/
 .git/
 dist/
 *.log
 .env*
-README.md
 ```
 
-Faster builds, smaller context, less risk of leaking stuff.
+**Fix:** Add a .dockerignore that excludes .git, node_modules, build output, and secrets.
 
 ## build-without-cache-mount
 
-**Low Severity**
+**Low severity** · Build Optimization
 
-BuildKit cache mounts speed up builds by sharing downloaded packages between builds.
+`dockerfile/build-without-cache-mount`
+
+Package installs and compiles are faster when BuildKit cache mounts are used.
+
+**Why it matters:** Without cache mounts, package managers re-download artifacts more often than needed.
+
+**Impact:** Repeated downloads add time and network use on each build.
 
 Bad:
 ```dockerfile
-RUN npm ci           # Downloads everything each time
-RUN go mod download
+RUN npm ci
 ```
 
 Good:
 ```dockerfile
 RUN --mount=type=cache,target=/root/.npm npm ci
-RUN --mount=type=cache,target=/go/pkg/mod go mod download
 ```
 
-Works with npm, go, pip, poetry, apt.
+**Fix:** Add --mount=type=cache for the package-manager cache directory.
 
 ## apt-update-without-install
 
-**Medium Severity**
+**Medium severity** · Layer Caching
 
-Don't run `apt-get update` in a separate RUN from `apt-get install`. The update layer gets cached and goes stale.
+`dockerfile/apt-update-without-install`
+
+Running apt-get update in a separate layer from install leaves a stale package index.
+
+**Why it matters:** A cached update layer goes stale, and unneeded recommended packages inflate the image.
+
+**Impact:** Stale package lists and larger images with a wider attack surface.
 
 Bad:
 ```dockerfile
@@ -162,123 +210,141 @@ RUN apt-get install -y curl
 
 Good:
 ```dockerfile
-RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 ```
 
-Chain them together, clean up after.
+**Fix:** Combine update and install in one RUN, add --no-install-recommends, and clean /var/lib/apt/lists.
 
 ## multiple-broad-copies
 
-**Medium Severity**
+**Medium severity** · Layer Caching
 
-Copying everything multiple times is wasteful and breaks caching.
+`dockerfile/multiple-broad-copies`
+
+Copying the full tree more than once wastes layers and hurts caching.
+
+**Why it matters:** Repeated broad COPY instructions invalidate cache more often than necessary.
+
+**Impact:** Extra layers and unnecessary rebuilds.
 
 Bad:
 ```dockerfile
 COPY . .
-RUN npm build
-COPY . .    # Why twice?
+RUN npm run build
+COPY . .
 ```
 
-Copy once, in the right order.
+Good:
+```dockerfile
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+```
+
+**Fix:** Use one broad copy at the end, after dependency installation.
 
 ## redundant-dependency-install
 
-**Medium Severity**
+**Medium severity** · Build Optimization
 
-Running the same install command twice means something's wrong with your layer structure.
+`dockerfile/redundant-dependency-install`
+
+Running the same dependency install more than once usually means layer ordering is wrong.
+
+**Why it matters:** Duplicate installs add time without improving correctness.
+
+**Impact:** Longer builds and larger intermediate images.
 
 Bad:
 ```dockerfile
 RUN npm install
-RUN npm build
-RUN npm install    # Already did this
+RUN npm run build
+RUN npm install
 ```
 
-Fix the layer ordering instead.
+Good:
+```dockerfile
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+```
+
+**Fix:** Install dependencies once per stage and fix the layer ordering.
 
 ## add-instead-of-copy
 
-**Low Severity**
+**Low severity** · Best Practices
 
-`ADD` has magic behavior (auto-extracts tars, downloads URLs). `COPY` is clearer.
+`dockerfile/add-instead-of-copy`
+
+ADD has magic behavior (auto-extract, remote URLs). Prefer COPY unless you need that behavior.
+
+**Why it matters:** Unexpected ADD behavior makes Dockerfiles harder to reason about.
+
+**Impact:** Surprising auto-extraction or remote fetches during builds.
 
 Bad:
 ```dockerfile
 ADD . /app/
-ADD https://example.com/file.tar.gz /tmp/
 ```
 
 Good:
 ```dockerfile
 COPY . /app/
-RUN curl -O https://example.com/file.tar.gz
 ```
 
-Use `ADD` only when you specifically want the magic. Otherwise use `COPY`.
+**Fix:** Use COPY unless you specifically need ADD's archive extraction or URL support.
 
 ## wget-curl-without-checksum
 
-**Medium Severity**
+**High severity** · Security
 
-Downloading files without verifying checksums is asking for supply chain issues.
+`dockerfile/wget-curl-without-checksum`
+
+Downloading binaries without verifying checksums is a supply-chain risk.
+
+**Why it matters:** Tampered remote artifacts can be installed silently.
+
+**Impact:** Supply-chain compromise of the resulting image.
 
 Bad:
 ```dockerfile
-RUN curl -L https://example.com/binary -o /usr/local/bin/tool
-RUN wget https://example.com/package.tar.gz
+RUN curl -L https://example.com/tool -o /usr/local/bin/tool
 ```
 
 Good:
 ```dockerfile
-RUN curl -L https://example.com/binary -o /usr/local/bin/tool && \
-    echo "a3b5c7d9e1f2... /usr/local/bin/tool" | sha256sum -c -
+RUN curl -L https://example.com/tool -o /usr/local/bin/tool && echo "<sha256>  /usr/local/bin/tool" | sha256sum -c -
 ```
 
-Get the checksum from the official source, verify it.
+**Fix:** Verify downloads with a checksum obtained from the official source.
 
 ## missing-healthcheck
 
-**Medium Severity**
+**Medium severity** · Production Readiness
 
-Production services that expose a port should tell orchestrators if they're healthy. Without `HEALTHCHECK`, Kubernetes and Docker can't tell if your app is actually serving traffic or just running but broken.
+`dockerfile/missing-healthcheck`
 
-This rule only fires when the final stage has both a `CMD`/`ENTRYPOINT` and an `EXPOSE`. Pure CLI images without `EXPOSE` are skipped.
+Services that EXPOSE a port should declare a HEALTHCHECK so orchestrators can detect unhealthy processes. CLI images without EXPOSE are skipped.
+
+**Why it matters:** Orchestrators cannot distinguish a healthy service from a stuck process.
+
+**Impact:** Risky rollouts and no automatic recovery from stuck processes.
 
 Bad:
 ```dockerfile
 FROM node:18
 EXPOSE 8080
-CMD ["node", "server.js"]  # No way to check if it's working
-```
-
-Good:
-```dockerfile
-FROM node:18
-EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:8080/health || exit 1
 CMD ["node", "server.js"]
 ```
 
-Add a health endpoint to your app and check it. Makes rollouts safer, debugging easier.
-
-## apt-update-without-install (enhanced)
-
-**Medium Severity**
-
-Don't run `apt-get update` in a separate RUN from `apt-get install`. The update layer gets cached and goes stale.
-
-Also: always use `--no-install-recommends` with `apt-get install`. It skips recommended packages that are usually unnecessary — smaller image, smaller attack surface.
-
-Bad:
-```dockerfile
-RUN apt-get update && apt-get install -y curl
-```
-
 Good:
 ```dockerfile
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+FROM node:18
+EXPOSE 8080
+HEALTHCHECK CMD curl -f http://localhost:8080/health || exit 1
+CMD ["node", "server.js"]
 ```
 
-Chain them together, use `--no-install-recommends`, clean up after.
+**Fix:** Add a HEALTHCHECK that probes a real health endpoint.

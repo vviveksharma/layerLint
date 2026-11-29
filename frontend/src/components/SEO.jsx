@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Helmet } from '../lib/helmet'
 import { SITE_URL } from '../data/rules'
 
@@ -9,9 +10,19 @@ export default function SEO({
   description = DEFAULT_DESC,
   path = '/',
   type = 'website',
+  noindex = false,
 }) {
   const url = `${SITE_URL}${path === '/' ? '' : path}`
   const fullTitle = title.includes('LayerLint') ? title : `${title} | LayerLint`
+
+  // Server-injected head tags from the prerender step are not owned by Helmet.
+  // Remove them on noindex pages so the 404 route has no canonical or JSON-LD.
+  useEffect(() => {
+    if (!noindex) return
+    document
+      .querySelectorAll('link[rel="canonical"], script[type="application/ld+json"]')
+      .forEach((el) => el.remove())
+  }, [noindex])
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -29,18 +40,14 @@ export default function SEO({
     downloadUrl: `${SITE_URL}/download`,
     license: 'https://github.com/vviveksharma/layerLint/blob/main/LICENSE',
     codeRepository: 'https://github.com/vviveksharma/layerLint',
-    keywords: 'Docker layer cache linter, Dockerfile linter, Docker build cache',
   }
 
   return (
     <Helmet>
       <title>{fullTitle}</title>
       <meta name="description" content={description} />
-      <meta
-        name="keywords"
-        content="Docker layer cache linter, Dockerfile linter, Docker build cache"
-      />
-      <link rel="canonical" href={url} />
+      {noindex && <meta name="robots" content="noindex" />}
+      {!noindex && <link rel="canonical" href={url} />}
 
       <meta property="og:type" content={type} />
       <meta property="og:title" content={fullTitle} />
@@ -52,7 +59,7 @@ export default function SEO({
       <meta name="twitter:title" content={fullTitle} />
       <meta name="twitter:description" content={description} />
 
-      <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>
+      {!noindex && <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>}
     </Helmet>
   )
 }
