@@ -37,7 +37,7 @@ func (r ManifestWithoutLockfile) Check(file string, instructions []models.Instru
 			if copiedFiles["package.json"] && !copiedFiles["package-lock.json"] {
 				findings = append(findings, models.Finding{
 					RuleID:		r.ID(),
-					Severity:	"high",
+					Severity:	SeverityHigh,
 					File:		file,
 					Line:		ins.Line,
 					Title:		"npm ci runs without package-lock.json",
@@ -51,7 +51,7 @@ func (r ManifestWithoutLockfile) Check(file string, instructions []models.Instru
 			if copiedFiles["go.mod"] && !copiedFiles["go.sum"] {
 				findings = append(findings, models.Finding{
 					RuleID:		r.ID(),
-					Severity:	"medium",
+					Severity:	SeverityMedium,
 					File:		file,
 					Line:		ins.Line,
 					Title:		"go mod download runs without go.sum",
@@ -65,7 +65,7 @@ func (r ManifestWithoutLockfile) Check(file string, instructions []models.Instru
 			if copiedFiles["package.json"] && !copiedFiles["yarn.lock"] {
 				findings = append(findings, models.Finding{
 					RuleID:		r.ID(),
-					Severity:	"high",
+					Severity:	SeverityHigh,
 					File:		file,
 					Line:		ins.Line,
 					Title:		"yarn install runs without yarn.lock",
@@ -79,7 +79,7 @@ func (r ManifestWithoutLockfile) Check(file string, instructions []models.Instru
 			if copiedFiles["package.json"] && !copiedFiles["pnpm-lock.yaml"] {
 				findings = append(findings, models.Finding{
 					RuleID:		r.ID(),
-					Severity:	"high",
+					Severity:	SeverityHigh,
 					File:		file,
 					Line:		ins.Line,
 					Title:		"pnpm install runs without pnpm-lock.yaml",

@@ -29,7 +29,7 @@ func (r CopyingSecretsintoImage) Check(file string, instructions []models.Instru
 			if isSecretFile(src) {
 				findings = append(findings, models.Finding{
 					RuleID:		r.ID(),
-					Severity:	"high",
+					Severity:	SeverityHigh,
 					File:		file,
 					Line:		ins.Line,
 					Title:		"Sensitive file copied into image",

@@ -23,7 +23,7 @@ func (r BuildWithoutCacheMount) Check(file string, instructions []models.Instruc
 		if isCacheableRun(ins.Args) && !hasCacheMount(ins.Args) {
 			findings = append(findings, models.Finding{
 				RuleID:     r.ID(),
-				Severity:   "low",
+				Severity:   SeverityLow,
 				File:       file,
 				Line:       ins.Line,
 				Title:      "Build or dependency step does not use a cache mount",

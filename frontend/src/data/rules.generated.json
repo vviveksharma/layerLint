@@ -1,0 +1,225 @@
+[
+  {
+    "id": "dockerfile/broad-copy-before-deps",
+    "slug": "broad-copy-before-deps",
+    "default_severity": "high",
+    "severities_emitted": [
+      "high"
+    ],
+    "title": "Dependency install runs after broad source copy",
+    "description": "Copying the full source tree before installing dependencies invalidates the dependency cache on every code change.",
+    "why": "Dependency layers rebuild whenever any source file changes, even if dependency manifests did not.",
+    "impact": "Every code change re-runs dependency installation, so CI feedback takes longer.",
+    "fix": "Copy only dependency manifests first, install dependencies, then copy the rest of the source.",
+    "category": "Layer Caching",
+    "bad_example": "FROM node:18\nCOPY . .\nRUN npm ci",
+    "good_example": "FROM node:18\nCOPY package.json package-lock.json ./\nRUN npm ci\nCOPY . .",
+    "needs_filesystem_context": false
+  },
+  {
+    "id": "dockerfile/manifest-without-lockfile",
+    "slug": "manifest-without-lockfile",
+    "default_severity": "high",
+    "severities_emitted": [
+      "high",
+      "medium"
+    ],
+    "title": "Dependency install without lockfile",
+    "description": "Installing dependencies without copying the lockfile defeats reproducible builds.",
+    "why": "Without a lockfile, installs can resolve different versions between builds.",
+    "impact": "Non-reproducible builds and version drift between environments.",
+    "fix": "Copy the lockfile alongside the manifest and install with npm ci or --frozen-lockfile.",
+    "category": "Reproducibility",
+    "bad_example": "COPY package.json ./\nRUN npm ci",
+    "good_example": "COPY package.json package-lock.json ./\nRUN npm ci",
+    "needs_filesystem_context": false
+  },
+  {
+    "id": "dockerfile/unpinned-base-image-tag",
+    "slug": "unpinned-base-image-tag",
+    "default_severity": "medium",
+    "severities_emitted": [
+      "medium"
+    ],
+    "title": "Unpinned base image tag",
+    "description": "Using :latest or an implicit latest tag makes builds non-reproducible.",
+    "why": "The image behind a moving tag can change without notice.",
+    "impact": "Builds that worked yesterday can change or break today.",
+    "fix": "Pin a specific version tag or a digest.",
+    "category": "Security \u0026 Stability",
+    "bad_example": "FROM node:latest",
+    "good_example": "FROM node:18.20.0",
+    "needs_filesystem_context": false
+  },
+  {
+    "id": "dockerfile/copying-secrets-into-image",
+    "slug": "copying-secrets-into-image",
+    "default_severity": "high",
+    "severities_emitted": [
+      "high"
+    ],
+    "title": "Secrets copied into the image",
+    "description": "Secrets copied into layers remain in image history even if deleted later.",
+    "why": "Copied files stay in earlier image layers even if a later instruction deletes them.",
+    "impact": "Anyone with the image can extract credentials from layer history.",
+    "fix": "Use BuildKit secrets (--mount=type=secret) or runtime environment variables.",
+    "category": "Security",
+    "bad_example": "COPY .env /app/\nCOPY id_rsa /root/.ssh/",
+    "good_example": "RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci",
+    "needs_filesystem_context": false
+  },
+  {
+    "id": "dockerfile/run-as-root",
+    "slug": "run-as-root",
+    "default_severity": "high",
+    "severities_emitted": [
+      "high"
+    ],
+    "title": "Container runs as root",
+    "description": "Containers default to root. Prefer a non-root USER before CMD/ENTRYPOINT.",
+    "why": "A compromised process running as root has full container privileges.",
+    "impact": "Container compromise becomes a host-level risk and can violate admission policies.",
+    "fix": "Create a non-root user and set USER before CMD/ENTRYPOINT.",
+    "category": "Security",
+    "bad_example": "FROM node:18\nCMD [\"node\", \"server.js\"]",
+    "good_example": "FROM node:18\nRUN adduser -S appuser\nUSER appuser\nCMD [\"node\", \"server.js\"]",
+    "needs_filesystem_context": false
+  },
+  {
+    "id": "dockerfile/missing-dockerignore",
+    "slug": "missing-dockerignore",
+    "default_severity": "medium",
+    "severities_emitted": [
+      "medium"
+    ],
+    "title": ".dockerignore file is missing",
+    "description": "Without .dockerignore, the build context may include .git, node_modules, secrets, and other unnecessary files.",
+    "why": "Larger contexts slow builds and can leak sensitive files.",
+    "impact": "Slower builds and a higher chance of copying secrets or build artifacts.",
+    "fix": "Add a .dockerignore that excludes .git, node_modules, build output, and secrets.",
+    "category": "Build Optimization",
+    "bad_example": "# no .dockerignore next to the Dockerfile",
+    "good_example": "node_modules/\n.git/\ndist/\n*.log\n.env*",
+    "needs_filesystem_context": true
+  },
+  {
+    "id": "dockerfile/build-without-cache-mount",
+    "slug": "build-without-cache-mount",
+    "default_severity": "low",
+    "severities_emitted": [
+      "low"
+    ],
+    "title": "Build without BuildKit cache mount",
+    "description": "Package installs and compiles are faster when BuildKit cache mounts are used.",
+    "why": "Without cache mounts, package managers re-download artifacts more often than needed.",
+    "impact": "Repeated downloads add time and network use on each build.",
+    "fix": "Add --mount=type=cache for the package-manager cache directory.",
+    "category": "Build Optimization",
+    "bad_example": "RUN npm ci",
+    "good_example": "RUN --mount=type=cache,target=/root/.npm npm ci",
+    "needs_filesystem_context": false
+  },
+  {
+    "id": "dockerfile/apt-update-without-install",
+    "slug": "apt-update-without-install",
+    "default_severity": "medium",
+    "severities_emitted": [
+      "medium",
+      "low"
+    ],
+    "title": "apt-get update separated from install",
+    "description": "Running apt-get update in a separate layer from install leaves a stale package index.",
+    "why": "A cached update layer goes stale, and unneeded recommended packages inflate the image.",
+    "impact": "Stale package lists and larger images with a wider attack surface.",
+    "fix": "Combine update and install in one RUN, add --no-install-recommends, and clean /var/lib/apt/lists.",
+    "category": "Layer Caching",
+    "bad_example": "RUN apt-get update\nRUN apt-get install -y curl",
+    "good_example": "RUN apt-get update \u0026\u0026 apt-get install -y --no-install-recommends curl \u0026\u0026 rm -rf /var/lib/apt/lists/*",
+    "needs_filesystem_context": false
+  },
+  {
+    "id": "dockerfile/multiple-broad-copies",
+    "slug": "multiple-broad-copies",
+    "default_severity": "medium",
+    "severities_emitted": [
+      "medium"
+    ],
+    "title": "Multiple broad COPY instructions",
+    "description": "Copying the full tree more than once wastes layers and hurts caching.",
+    "why": "Repeated broad COPY instructions invalidate cache more often than necessary.",
+    "impact": "Extra layers and unnecessary rebuilds.",
+    "fix": "Use one broad copy at the end, after dependency installation.",
+    "category": "Layer Caching",
+    "bad_example": "COPY . .\nRUN npm run build\nCOPY . .",
+    "good_example": "COPY package.json package-lock.json ./\nRUN npm ci\nCOPY . .",
+    "needs_filesystem_context": false
+  },
+  {
+    "id": "dockerfile/redundant-dependency-install",
+    "slug": "redundant-dependency-install",
+    "default_severity": "medium",
+    "severities_emitted": [
+      "medium"
+    ],
+    "title": "Redundant dependency install",
+    "description": "Running the same dependency install more than once usually means layer ordering is wrong.",
+    "why": "Duplicate installs add time without improving correctness.",
+    "impact": "Longer builds and larger intermediate images.",
+    "fix": "Install dependencies once per stage and fix the layer ordering.",
+    "category": "Build Optimization",
+    "bad_example": "RUN npm install\nRUN npm run build\nRUN npm install",
+    "good_example": "COPY package.json package-lock.json ./\nRUN npm ci\nCOPY . .\nRUN npm run build",
+    "needs_filesystem_context": false
+  },
+  {
+    "id": "dockerfile/add-instead-of-copy",
+    "slug": "add-instead-of-copy",
+    "default_severity": "low",
+    "severities_emitted": [
+      "low"
+    ],
+    "title": "ADD used instead of COPY",
+    "description": "ADD has magic behavior (auto-extract, remote URLs). Prefer COPY unless you need that behavior.",
+    "why": "Unexpected ADD behavior makes Dockerfiles harder to reason about.",
+    "impact": "Surprising auto-extraction or remote fetches during builds.",
+    "fix": "Use COPY unless you specifically need ADD's archive extraction or URL support.",
+    "category": "Best Practices",
+    "bad_example": "ADD . /app/",
+    "good_example": "COPY . /app/",
+    "needs_filesystem_context": false
+  },
+  {
+    "id": "dockerfile/wget-curl-without-checksum",
+    "slug": "wget-curl-without-checksum",
+    "default_severity": "high",
+    "severities_emitted": [
+      "high"
+    ],
+    "title": "Download without checksum verification",
+    "description": "Downloading binaries without verifying checksums is a supply-chain risk.",
+    "why": "Tampered remote artifacts can be installed silently.",
+    "impact": "Supply-chain compromise of the resulting image.",
+    "fix": "Verify downloads with a checksum obtained from the official source.",
+    "category": "Security",
+    "bad_example": "RUN curl -L https://example.com/tool -o /usr/local/bin/tool",
+    "good_example": "RUN curl -L https://example.com/tool -o /usr/local/bin/tool \u0026\u0026 echo \"\u003csha256\u003e  /usr/local/bin/tool\" | sha256sum -c -",
+    "needs_filesystem_context": false
+  },
+  {
+    "id": "dockerfile/missing-healthcheck",
+    "slug": "missing-healthcheck",
+    "default_severity": "medium",
+    "severities_emitted": [
+      "medium"
+    ],
+    "title": "Missing HEALTHCHECK instruction",
+    "description": "Services that EXPOSE a port should declare a HEALTHCHECK so orchestrators can detect unhealthy processes. CLI images without EXPOSE are skipped.",
+    "why": "Orchestrators cannot distinguish a healthy service from a stuck process.",
+    "impact": "Risky rollouts and no automatic recovery from stuck processes.",
+    "fix": "Add a HEALTHCHECK that probes a real health endpoint.",
+    "category": "Production Readiness",
+    "bad_example": "FROM node:18\nEXPOSE 8080\nCMD [\"node\", \"server.js\"]",
+    "good_example": "FROM node:18\nEXPOSE 8080\nHEALTHCHECK CMD curl -f http://localhost:8080/health || exit 1\nCMD [\"node\", \"server.js\"]",
+    "needs_filesystem_context": false
+  }
+]

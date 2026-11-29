@@ -24,9 +24,23 @@ func DefaultRules() []models.Rule {
 }
 
 func ScanDockerfile(file string, instructions []models.Instruction) []models.Finding {
+	return scan(file, instructions, true)
+}
+
+// ScanDockerfileContent lints in-memory Dockerfile content. Filesystem-dependent
+// rules (for example, the adjacent .dockerignore check) are skipped because
+// there is no real file on disk, and findings are attributed to "Dockerfile".
+func ScanDockerfileContent(instructions []models.Instruction) []models.Finding {
+	return scan("Dockerfile", instructions, false)
+}
+
+func scan(file string, instructions []models.Instruction, withFilesystem bool) []models.Finding {
 	var findings []models.Finding
 
 	for _, rule := range DefaultRules() {
+		if !withFilesystem && rules.RequiresFilesystemContext(rule.ID()) {
+			continue
+		}
 		findings = append(findings, rule.Check(file, instructions)...)
 	}
 

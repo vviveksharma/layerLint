@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -20,20 +19,29 @@ var rulesListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List all built-in rules",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		metas := rules.AllMeta()
 		switch strings.ToLower(rulesFormat) {
 		case "json":
-			enc := json.NewEncoder(cmd.OutOrStdout())
-			enc.SetIndent("", "  ")
-			return enc.Encode(metas)
-		case "text", "":
-			for _, m := range metas {
-				fmt.Fprintf(cmd.OutOrStdout(), "%-40s %-8s %s\n", m.ID, m.Severity, m.Title)
+			data, err := rules.RenderJSON()
+			if err != nil {
+				return exitErr(err.Error())
 			}
-			return nil
+			_, err = cmd.OutOrStdout().Write(data)
+			return err
+		case "text", "":
+			_, err := fmt.Fprint(cmd.OutOrStdout(), rules.RenderText())
+			return err
 		default:
 			return exitErr(fmt.Sprintf("unknown format %q (supported: text, json)", rulesFormat))
 		}
+	},
+}
+
+var rulesDocsCmd = &cobra.Command{
+	Use:   "docs",
+	Short: "Render the rules reference as markdown",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		_, err := fmt.Fprint(cmd.OutOrStdout(), rules.RenderMarkdown())
+		return err
 	},
 }
 
@@ -47,7 +55,7 @@ var rulesExplainCmd = &cobra.Command{
 			return exitErr(fmt.Sprintf("unknown rule %q (try: layerlint rules list)", args[0]))
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "ID:          %s\n", meta.ID)
-		fmt.Fprintf(cmd.OutOrStdout(), "Severity:    %s\n", meta.Severity)
+		fmt.Fprintf(cmd.OutOrStdout(), "Severity:    %s\n", meta.DefaultSeverity)
 		fmt.Fprintf(cmd.OutOrStdout(), "Title:       %s\n", meta.Title)
 		fmt.Fprintf(cmd.OutOrStdout(), "\n%s\n", meta.Description)
 		if meta.BadExample != "" {
@@ -63,5 +71,6 @@ var rulesExplainCmd = &cobra.Command{
 func init() {
 	rulesListCmd.Flags().StringVarP(&rulesFormat, "format", "f", "text", "Output format (text, json)")
 	rulesCmd.AddCommand(rulesListCmd)
+	rulesCmd.AddCommand(rulesDocsCmd)
 	rulesCmd.AddCommand(rulesExplainCmd)
 }

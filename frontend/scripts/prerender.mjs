@@ -11,11 +11,29 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { allRoutes, rules, SITE_URL } from '../src/data/rules.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, '..')
 const dist = path.join(root, 'dist')
+
+// Read the generated rule data directly: Node cannot import JSON from the
+// browser-facing module without an import attribute, and the prerenderer only
+// needs plain objects.
+const SITE_URL = 'https://layerlint.in'
+const rules = JSON.parse(
+  fs.readFileSync(path.join(root, 'src', 'data', 'rules.generated.json'), 'utf8')
+).map((m) => ({
+  id: m.slug,
+  ruleId: m.id,
+  title: m.title,
+  severity: m.default_severity,
+  description: m.description,
+  why: m.why,
+  badExample: m.bad_example,
+  goodExample: m.good_example,
+  cli: `layerlint rules explain ${m.slug}`,
+}))
+const allRoutes = () => ['/', '/docs', '/download', ...rules.map((r) => `/rules/${r.id}`)]
 
 const DEFAULT_DESC =
   'Dockerfile linter for Docker layer cache issues. Find cache-breaking COPY/deps patterns before they slow CI.'
@@ -60,6 +78,7 @@ function metaFor(route) {
       title: 'Page not found | LayerLint',
       description: 'This LayerLint page does not exist.',
       path: '/404',
+      noindex: true,
     }
   }
   if (route.startsWith('/rules/')) {
@@ -91,14 +110,15 @@ function headHtml(meta) {
     downloadUrl: `${SITE_URL}/download`,
     license: 'https://github.com/vviveksharma/layerLint/blob/main/LICENSE',
     codeRepository: 'https://github.com/vviveksharma/layerLint',
-    keywords: 'Docker layer cache linter, Dockerfile linter, Docker build cache',
   }
+
+  const canonical = meta.noindex ? '' : `\n    <link rel="canonical" href="${url}" />`
+  const jsonLdTag = meta.noindex ? '' : `\n    <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>`
+  const robots = meta.noindex ? '\n    <meta name="robots" content="noindex" />' : ''
 
   return `
     <title>${escapeHtml(meta.title)}</title>
-    <meta name="description" content="${escapeAttr(meta.description)}" />
-    <meta name="keywords" content="Docker layer cache linter, Dockerfile linter, Docker build cache" />
-    <link rel="canonical" href="${url}" />
+    <meta name="description" content="${escapeAttr(meta.description)}" />${robots}${canonical}
     <meta property="og:type" content="website" />
     <meta property="og:title" content="${escapeAttr(meta.title)}" />
     <meta property="og:description" content="${escapeAttr(meta.description)}" />
@@ -106,8 +126,7 @@ function headHtml(meta) {
     <meta property="og:site_name" content="LayerLint" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="${escapeAttr(meta.title)}" />
-    <meta name="twitter:description" content="${escapeAttr(meta.description)}" />
-    <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+    <meta name="twitter:description" content="${escapeAttr(meta.description)}" />${jsonLdTag}
   `
 }
 
@@ -168,7 +187,6 @@ layerlint scan .</code></pre>
 <article>
   <h1>LayerLint</h1>
   <p>${escapeHtml(DEFAULT_DESC)}</p>
-  <p>Keywords: Docker layer cache linter, Dockerfile linter, Docker build cache.</p>
   <pre><code>go install github.com/vviveksharma/layerLint/cmd/layerlint@latest
 layerlint scan .</code></pre>
   <p><a href="/docs">Docs</a> · <a href="/download">Download</a> · <a href="https://github.com/vviveksharma/layerLint">GitHub</a></p>

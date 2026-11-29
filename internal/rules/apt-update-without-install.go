@@ -24,7 +24,7 @@ func (r AptUpdateWithoutInstall) Check(file string, instructions []models.Instru
 			if !hasInstall {
 				findings = append(findings, models.Finding{
 					RuleID:		r.ID(),
-					Severity:	"medium",
+					Severity:	SeverityMedium,
 					File:		file,
 					Line:		ins.Line,
 					Title:		"apt-get update without install in same layer",
@@ -37,7 +37,7 @@ func (r AptUpdateWithoutInstall) Check(file string, instructions []models.Instru
 			if !hasCleanup {
 				findings = append(findings, models.Finding{
 					RuleID:		r.ID(),
-					Severity:	"low",
+					Severity:	SeverityLow,
 					File:		file,
 					Line:		ins.Line,
 					Title:		"apt-get update without list cleanup",
@@ -52,7 +52,7 @@ func (r AptUpdateWithoutInstall) Check(file string, instructions []models.Instru
 			if !hasNoRecommends {
 				findings = append(findings, models.Finding{
 					RuleID:		r.ID(),
-					Severity:	"medium",
+					Severity:	SeverityMedium,
 					File:		file,
 					Line:		ins.Line,
 					Title:		"apt-get install without --no-install-recommends",

@@ -26,6 +26,10 @@ Or run GoReleaser locally (requires tokens):
 goreleaser release --clean
 ```
 
+After the release is published, `.github/workflows/updated-version.yml` opens a
+PR that updates `cmd/layerlint/cmd/version.go` to the release tag. Merge it so
+local builds report the same version as the release (`layerlint version`).
+
 Validate config anytime:
 
 ```bash

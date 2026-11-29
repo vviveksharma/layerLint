@@ -28,7 +28,7 @@ func (r MultipleBroadCopies) Check(file string, instructions []models.Instructio
 			if check > 1 {
 				findings = append(findings, models.Finding{
 					RuleID:		r.ID(),
-					Severity:	"medium",
+					Severity:	SeverityMedium,
 					File:		file,
 					Line:		ins.Line,
 					Title:		"Multiple broad source copies detected",

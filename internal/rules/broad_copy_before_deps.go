@@ -28,7 +28,7 @@ func (r BroadCopyBeforeDepsRule) Check(file string, instructions []models.Instru
 		if ins.Command == "RUN" && broadCopySeen && isDependencyInstall(ins.Args) {
 			findings = append(findings, models.Finding{
 				RuleID:		r.ID(),
-				Severity:	"high",
+				Severity:	SeverityHigh,
 				File:		file,
 				Line:		ins.Line,
 				Title:		"Dependency install runs after broad source copy",

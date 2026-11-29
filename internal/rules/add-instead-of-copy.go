@@ -23,7 +23,7 @@ func (r AddInsteadOfCopy) Check(file string, instructions []models.Instruction) 
 		if !isLegitimateAddUsage(ins.Args) {
 			findings = append(findings, models.Finding{
 				RuleID:     r.ID(),
-				Severity:   "high",
+				Severity:   SeverityLow,
 				File:       file,
 				Line:       ins.Line,
 				Title:      "ADD used instead of COPY for local file",

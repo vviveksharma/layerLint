@@ -10,28 +10,29 @@ import SEO from '../components/SEO';
 const Download = () => {
   const [selectedOS, setSelectedOS] = useState('Darwin');
   const [selectedArch, setSelectedArch] = useState('x86_64');
-  const [selectedVersion, setSelectedVersion] = useState('v1.0.1');
+  const [selectedVersion, setSelectedVersion] = useState('');
   const [releases, setReleases] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     fetch('https://api.github.com/repos/vviveksharma/layerLint/releases')
-      .then(res => res.json())
-      .then(data => {
-        setReleases(data);
-        if (data.length > 0) {
-          setSelectedVersion(data[0].tag_name);
-        }
-        setLoading(false);
+      .then((res) => {
+        if (!res.ok) throw new Error(`GitHub API returned ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        // A rate-limit response is a JSON object, not an array.
+        if (!Array.isArray(data)) throw new Error('Unexpected GitHub API response');
+        const list = data.filter((release) => release && release.tag_name);
+        setReleases(list);
+        setSelectedVersion(list.length > 0 ? list[0].tag_name : '');
       })
       .catch(() => {
-        setReleases([
-          { tag_name: 'v1.0.1', name: 'v1.0.1' },
-          { tag_name: 'v1.0.0', name: 'v1.0.0' }
-        ]);
-        setLoading(false);
-      });
+        setReleases([]);
+        setSelectedVersion('');
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -58,8 +59,9 @@ const Download = () => {
   const currentOS = osOptions.find(os => os.value === selectedOS);
 
   const buildDownloadURL = () => {
+    if (!selectedVersion) return '';
     const release = releases.find(r => r.tag_name === selectedVersion);
-    if (release && release.assets) {
+    if (release && Array.isArray(release.assets)) {
       const ext = selectedOS === 'Windows' ? 'zip' : 'tar.gz';
       const version = selectedVersion.replace('v', '');
       // Asset naming: layerlint_<version>_<Os>_<Arch>.tar.gz|zip
@@ -78,15 +80,19 @@ const Download = () => {
 
   const handleDownload = () => {
     const url = buildDownloadURL();
-    window.open(url, '_blank');
+    if (url) window.open(url, '_blank');
   };
 
   const getInstallCommand = () => {
+    const url = buildDownloadURL();
+    if (!url) {
+      return '# No release metadata available. Pick a version on GitHub Releases.';
+    }
     if (selectedOS === 'Windows') {
-      return '# Extract zip and add layerlint.exe to PATH';
+      return '# Download and extract\nExpand-Archive layerlint.zip -DestinationPath .\n# Add layerlint.exe to PATH';
     }
     return `# Download and extract
-curl -sSL ${buildDownloadURL()} | tar xz
+curl -sSL ${url} | tar xz
 chmod +x layerlint
 sudo mv layerlint /usr/local/bin/`;
   };
@@ -200,6 +206,8 @@ sudo mv layerlint /usr/local/bin/`;
               >
                 {loading ? (
                   <option>Loading versions...</option>
+                ) : releases.length === 0 ? (
+                  <option value="">No versions available — see GitHub Releases</option>
                 ) : (
                   releases.map((release, index) => (
                     <option key={release.tag_name} value={release.tag_name}>
@@ -215,11 +223,13 @@ sudo mv layerlint /usr/local/bin/`;
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={handleDownload}
-              disabled={loading}
+              disabled={loading || !selectedVersion}
               className="w-full bg-gray-900 text-white font-medium py-4 rounded-full flex items-center justify-center gap-3 hover:bg-gray-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <FiDownload className="w-5 h-5" />
-              Download LayerLint {selectedVersion} for {currentOS?.name} ({selectedArch})
+              {selectedVersion
+                ? `Download LayerLint ${selectedVersion} for ${currentOS?.name} (${selectedArch})`
+                : 'Download unavailable — see GitHub Releases'}
             </motion.button>
 
             {/* Install Instructions */}

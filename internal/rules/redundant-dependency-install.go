@@ -45,7 +45,7 @@ func (r RedundantDependencyInstall) Check(file string, instructions []models.Ins
 			for i := 1; i < len(lines); i++ {
 				findings = append(findings, models.Finding{
 					RuleID:		r.ID(),
-					Severity:	"medium",
+					Severity:	SeverityMedium,
 					File:		file,
 					Line:		lines[i],
 					Title:		"Redundant dependency install detected",
