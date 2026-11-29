@@ -2,7 +2,7 @@
 
 LayerLint exposes four read-only tools through a [Model Context Protocol](https://modelcontextprotocol.io) server over stdio.
 
-The responses below were captured from a local build of this repository. They were produced by starting `/tmp/layerlint mcp` and sending the JSON-RPC requests shown here over stdio. The server reported version `v2.0.0`, which matches the checked-in release version.
+The responses below were captured from a local build of this repository. They were produced by starting `/tmp/layerlint mcp` and sending the JSON-RPC requests shown here over stdio. The server reported version `v3.0.1`, which matches the checked-in release version.
 
 ## Start the server
 
@@ -74,7 +74,7 @@ Response:
     "protocolVersion": "2025-06-18",
     "serverInfo": {
       "name": "layerlint",
-      "version": "v2.0.0"
+      "version": "v3.0.1"
     }
   }
 }
