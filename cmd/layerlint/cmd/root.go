@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/vviveksharma/layerLint/internal/report"
@@ -11,8 +12,9 @@ import (
 
 var (
 	// version is declared in version.go so the release workflow can update it.
-	commit = "none"
-	date   = "unknown"
+	// commit and date are filled in by GoReleaser ldflags for release builds.
+	commit = ""
+	date   = ""
 )
 
 var rootCmd = &cobra.Command{
@@ -38,7 +40,17 @@ func SetVersionInfo(v, c, d string) {
 }
 
 func FormatVersion() string {
-	return fmt.Sprintf("%s (commit=%s date=%s)", version, commit, date)
+	var details []string
+	if commit != "" {
+		details = append(details, "commit="+commit)
+	}
+	if date != "" {
+		details = append(details, "date="+date)
+	}
+	if len(details) == 0 {
+		return version
+	}
+	return fmt.Sprintf("%s (%s)", version, strings.Join(details, ", "))
 }
 
 func init() {
