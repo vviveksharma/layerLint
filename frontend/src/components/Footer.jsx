@@ -12,6 +12,7 @@ const Footer = () => {
       links: [
         { name: 'Features', href: '/#features' },
         { name: 'How It Works', href: '/#how-it-works' },
+        { name: 'MCP', href: '/#mcp' },
         { name: 'Demo', href: '/#demo' },
         { name: 'Docs', href: '/docs' },
       ]

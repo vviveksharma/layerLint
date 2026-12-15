@@ -2,6 +2,7 @@ import React from 'react'
 import { Routes, Route } from 'react-router-dom'
 import Home from './pages/Home'
 import Docs from './pages/Docs'
+import McpDoc from './pages/McpDoc'
 import Download from './pages/Download'
 import RulePage from './pages/RulePage'
 import NotFound from './pages/NotFound'
@@ -20,6 +21,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/docs" element={<Docs />} />
+        <Route path="/docs/mcp" element={<McpDoc />} />
         <Route path="/download" element={<Download />} />
         <Route path="/rules/:ruleId" element={<RulePage />} />
         <Route path="*" element={<NotFound />} />

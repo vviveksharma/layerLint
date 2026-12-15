@@ -3,6 +3,7 @@ import Navbar from '../components/Navbar'
 import Hero from '../components/Hero'
 import Features from '../components/Features'
 import HowItWorks from '../components/HowItWorks'
+import McpSection from '../components/McpSection'
 import DemoSection from '../components/DemoSection'
 import CTASection from '../components/CTASection'
 import Footer from '../components/Footer'
@@ -46,6 +47,7 @@ function Home() {
         <Hero />
         <Features />
         <HowItWorks />
+        <McpSection />
         <TerminalTypingDemo />
         <DemoSection />
         <CTASection />

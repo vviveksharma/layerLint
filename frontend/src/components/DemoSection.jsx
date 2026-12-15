@@ -1,27 +1,24 @@
 import React, { useState } from 'react'
 import { motion } from 'framer-motion'
-import { FiTerminal, FiCopy, FiCheck, FiPlay, FiCommand } from 'react-icons/fi'
+import { FiTerminal, FiCopy, FiCheck, FiPlay, FiCommand, FiCpu } from 'react-icons/fi'
 
 const DemoSection = () => {
   const [copied, setCopied] = useState(false)
   const [activeTab, setActiveTab] = useState('cli')
 
   const demoCommands = {
-    cli: `# One-command installation
-curl -sSL https://layerlint.dev/install.sh | sh
+    cli: `# Install (Linux/macOS)
+curl -sSL https://raw.githubusercontent.com/vviveksharma/layerLint/main/install.sh | sh
 
-# Scan your Dockerfile
-layerlint scan --dockerfile Dockerfile
+# Scan a directory recursively
+layerlint scan .
 
-# Generate JSON report
-layerlint scan --dockerfile Dockerfile --format json --output report.json
+# JSON report
+layerlint scan . --format json --output report.json
 
-# Generate SARIF for GitHub Security
-layerlint scan --dockerfile Dockerfile --format sarif --output results.sarif
+# SARIF for GitHub Security
+layerlint scan . --format sarif --output results.sarif`,
 
-# HTML report for sharing
-layerlint scan --dockerfile Dockerfile --format html --output report.html`,
-    
     github: `name: LayerLint CI/CD
 on: [push, pull_request]
 
@@ -33,26 +30,37 @@ jobs:
       - uses: vviveksharma/layerLint@main
         with:
           dockerfile: ./Dockerfile
+          fail-on-severity: high
       
       - name: Upload SARIF to GitHub Security
         if: always()
         uses: github/codeql-action/upload-sarif@v2
         with:
           sarif_file: results.sarif`,
-    
+
     precommit: `# .pre-commit-config.yaml
 repos:
-  - repo: local
+  - repo: https://github.com/vviveksharma/layerLint
+    rev: v3.0.0   # pin a release tag
     hooks:
-      - id: layerlint
-        name: LayerLint
-        entry: layerlint scan --dockerfile
-        language: system
-        files: Dockerfile.*
-        pass_filenames: true
+      - id: layerlint`,
 
-# Install pre-commit: pip install pre-commit
-# Run: pre-commit install`
+    mcp: `# Start the MCP server (stdio; logs on stderr)
+layerlint mcp
+
+# Cursor / Claude Desktop (mcpServers JSON)
+{"mcpServers":{"layerlint":{"command":"layerlint","args":["mcp"]}}}
+
+# Claude Code
+claude mcp add layerlint -- layerlint mcp
+
+# Codex (~/.codex/config.toml)
+[mcp_servers.layerlint]
+command = "layerlint"
+args = ["mcp"]
+
+# MCPRush listing (discovery)
+# https://mcprush.com/claim?s=layerlint-mcp`,
   }
 
   const copyToClipboard = () => {
@@ -87,16 +95,17 @@ repos:
           viewport={{ once: true }}
           className="bg-white rounded-2xl shadow-lg overflow-hidden"
         >
-          <div className="flex border-b border-gray-200">
+          <div className="flex flex-wrap border-b border-gray-200">
             {[
               { id: 'cli', label: 'CLI', icon: FiTerminal },
               { id: 'github', label: 'GitHub Actions', icon: FiPlay },
-              { id: 'precommit', label: 'Pre-commit Hook', icon: FiCommand },
+              { id: 'precommit', label: 'Pre-commit', icon: FiCommand },
+              { id: 'mcp', label: 'MCP', icon: FiCpu },
             ].map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-6 py-4 font-medium transition-all relative ${
+                className={`flex items-center gap-2 px-5 py-4 font-medium transition-all relative ${
                   activeTab === tab.id
                     ? 'text-gray-900 bg-gray-50'
                     : 'text-gray-500 hover:text-gray-900'
@@ -121,12 +130,21 @@ repos:
               aria-label="Copy command"
               className="absolute top-4 right-4 z-10 p-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors"
             >
-              {copied ? <FiCheck aria-hidden="true" className="text-gray-900" size={18} /> : <FiCopy aria-hidden="true" className="text-gray-600" size={18} />}
+              {copied ? (
+                <FiCheck aria-hidden="true" className="text-gray-900" size={18} />
+              ) : (
+                <FiCopy aria-hidden="true" className="text-gray-600" size={18} />
+              )}
             </button>
             <span aria-live="polite" className="sr-only">{copied ? 'Copied' : ''}</span>
-            
+
             <div className="p-8 font-mono text-sm bg-gray-50">
-              <pre tabIndex={0} role="region" aria-label="Demo commands" className="text-gray-800 overflow-x-auto">
+              <pre
+                tabIndex={0}
+                role="region"
+                aria-label="Demo commands"
+                className="text-gray-800 overflow-x-auto whitespace-pre-wrap"
+              >
                 <code>{demoCommands[activeTab]}</code>
               </pre>
             </div>
@@ -135,12 +153,12 @@ repos:
           <div className="bg-white p-6 border-t border-gray-200">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
               <div className="text-center">
-                <div className="text-3xl font-serif text-gray-900 mb-1">2</div>
+                <div className="text-3xl font-serif text-gray-900 mb-1">4</div>
                 <div className="text-sm text-gray-500">Integration Methods</div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-serif text-gray-900 mb-1">12+</div>
-                <div className="text-sm text-gray-500">Active Rules</div>
+                <div className="text-3xl font-serif text-gray-900 mb-1">4</div>
+                <div className="text-sm text-gray-500">MCP Tools</div>
               </div>
               <div className="text-center">
                 <div className="text-3xl font-serif text-gray-900 mb-1">0</div>

@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { serveRepoDocs } from './scripts/vite-serve-repo-docs.mjs'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [serveRepoDocs(), react(), tailwindcss()],
   server: {
     port: 3000,
     hmr: false

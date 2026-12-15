@@ -33,7 +33,7 @@ const rules = JSON.parse(
   goodExample: m.good_example,
   cli: `layerlint rules explain ${m.slug}`,
 }))
-const allRoutes = () => ['/', '/docs', '/download', ...rules.map((r) => `/rules/${r.id}`)]
+const allRoutes = () => ['/', '/docs', '/docs/mcp', '/download', ...rules.map((r) => `/rules/${r.id}`)]
 
 const DEFAULT_DESC =
   'Dockerfile linter for Docker layer cache issues. Find cache-breaking COPY/deps patterns before they slow CI.'
@@ -63,6 +63,14 @@ function metaFor(route) {
       description:
         'Reference for LayerLint Dockerfile rules: layer cache anti-patterns, severity, examples, and CLI commands.',
       path: '/docs',
+    }
+  }
+  if (route === '/docs/mcp') {
+    return {
+      title: 'LayerLint MCP — setup for AI agents',
+      description:
+        'Configure LayerLint’s read-only MCP server (scan_path, lint_dockerfile, list_rules, explain_rule) in Cursor, Claude, and Codex.',
+      path: '/docs/mcp',
     }
   }
   if (route === '/download') {
@@ -163,7 +171,17 @@ function bodyFor(meta) {
       )
       .join('\n    ')}
   </ul>
-  <p>Markdown: <a href="/docs/rules.md">rules.md</a>, <a href="/docs/ci-cd-integration.md">ci-cd-integration.md</a></p>
+  <p>Markdown: <a href="/docs/rules.md">rules.md</a>, <a href="/docs/ci-cd-integration.md">ci-cd-integration.md</a>, <a href="/docs/mcp">MCP setup</a></p>
+</article>`
+  }
+
+  if (meta.path === '/docs/mcp') {
+    return `
+<article>
+  <h1>LayerLint MCP</h1>
+  <p>Read-only Model Context Protocol server over stdio: scan_path, lint_dockerfile, list_rules, explain_rule.</p>
+  <pre><code>layerlint mcp</code></pre>
+  <p><a href="/docs">All docs</a> · <a href="/download">Download</a> · <a href="https://mcprush.com/claim?s=layerlint-mcp">MCPRush</a></p>
 </article>`
   }
 
@@ -176,6 +194,9 @@ function bodyFor(meta) {
   <pre><code>go install github.com/vviveksharma/layerLint/cmd/layerlint@latest
 layerlint scan .</code></pre>
   <p><a href="https://github.com/vviveksharma/layerLint/releases">GitHub releases</a></p>
+  <h2>MCP</h2>
+  <pre><code>layerlint mcp</code></pre>
+  <p><a href="/docs/mcp">MCP setup guide</a></p>
 </article>`
   }
 
@@ -189,7 +210,10 @@ layerlint scan .</code></pre>
   <p>${escapeHtml(DEFAULT_DESC)}</p>
   <pre><code>go install github.com/vviveksharma/layerLint/cmd/layerlint@latest
 layerlint scan .</code></pre>
-  <p><a href="/docs">Docs</a> · <a href="/download">Download</a> · <a href="https://github.com/vviveksharma/layerLint">GitHub</a></p>
+  <p><a href="/docs">Docs</a> · <a href="/download">Download</a> · <a href="/#mcp">MCP</a> · <a href="https://github.com/vviveksharma/layerLint">GitHub</a></p>
+  <h2>MCP for AI agents</h2>
+  <p>Read-only stdio server: scan_path, lint_dockerfile, list_rules, explain_rule. Command: layerlint mcp</p>
+  <p><a href="/docs/mcp">MCP setup</a> · <a href="https://mcprush.com/claim?s=layerlint-mcp">MCPRush listing</a></p>
   <h2>Rules</h2>
   <ul>
     ${rules.map((r) => `<li><a href="/rules/${r.id}">${escapeHtml(r.title)}</a></li>`).join('\n    ')}
@@ -275,7 +299,19 @@ LayerLint is a Go CLI and GitHub Action that finds Dockerfile issues that break 
 - ${SITE_URL}/docs/rules.md
 - ${SITE_URL}/docs/ci-cd-integration.md
 - ${SITE_URL}/docs/report-generation.md
+- ${SITE_URL}/docs/mcp.md
+- ${SITE_URL}/docs/mcp (HTML setup guide)
 - ${SITE_URL}/docs/schema/report.schema.json
+
+## MCP (AI agents)
+- Command: layerlint mcp (stdio, read-only tools)
+- Tools: scan_path, lint_dockerfile, list_rules, explain_rule
+- Config: {"mcpServers":{"layerlint":{"command":"layerlint","args":["mcp"]}}}
+- ${SITE_URL}/#mcp
+- ${SITE_URL}/docs/mcp
+- ${SITE_URL}/docs/mcp.md
+- https://github.com/vviveksharma/layerLint/blob/main/mcp_tools.md
+- https://mcprush.com/claim?s=layerlint-mcp (MCPRush listing)
 
 ## Rules
 ${rules.map((r) => `- ${SITE_URL}/rules/${r.id} (${r.ruleId})`).join('\n')}

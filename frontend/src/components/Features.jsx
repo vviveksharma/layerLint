@@ -24,8 +24,9 @@ const Features = () => {
     },
     {
       icon: FiCpu,
-      title: 'Intelligent Pattern Recognition',
-      description: 'Advanced analysis for optimal layer ordering and dependency management.'
+      title: 'MCP for AI agents',
+      description:
+        'Read-only stdio server with scan_path, lint_dockerfile, list_rules, and explain_rule for Cursor, Claude, and Codex.',
     },
     {
       icon: FiGitBranch,

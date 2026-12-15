@@ -4,6 +4,7 @@ import { FiSearch, FiAlertCircle, FiAlertTriangle, FiInfo, FiMenu, FiX, FiGithub
 import Footer from '../components/Footer'
 import SEO from '../components/SEO'
 import { rules } from '../data/rules'
+import { MCPRUSH_LISTING_URL } from '../data/mcpLinks'
 
 const getSeverityColor = (severity) => {
   switch (severity) {
@@ -84,6 +85,35 @@ function Docs() {
           </div>
         </div>
       </nav>
+
+      <div className="bg-white border-b border-gray-200 px-4 py-3 text-sm text-gray-600 max-w-screen-2xl mx-auto">
+        <span className="font-medium text-gray-900">Integrations:</span>{' '}
+        <Link to="/docs/mcp" className="underline hover:text-gray-900">
+          MCP for AI agents
+        </Link>
+        {' · '}
+        <Link to="/#mcp" className="underline hover:text-gray-900">
+          Setup on home
+        </Link>
+        {' · '}
+        <a
+          href="https://github.com/vviveksharma/layerLint/blob/main/mcp_tools.md"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-gray-900"
+        >
+          Tool schemas (GitHub)
+        </a>
+        {' · '}
+        <a
+          href={MCPRUSH_LISTING_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-gray-900"
+        >
+          MCPRush listing
+        </a>
+      </div>
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex gap-8">

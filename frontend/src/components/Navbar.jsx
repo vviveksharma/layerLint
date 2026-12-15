@@ -12,7 +12,7 @@ const Navbar = () => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 20)
       
-      const sections = ['home', 'features', 'how-it-works', 'demo']
+      const sections = ['home', 'features', 'how-it-works', 'mcp', 'demo']
       const scrollPosition = window.scrollY + 100
       
       for (const section of sections) {
@@ -34,6 +34,7 @@ const Navbar = () => {
   const navLinks = [
     { name: 'Features', href: '#features', id: 'features', isRoute: false },
     { name: 'How It Works', href: '#how-it-works', id: 'how-it-works', isRoute: false },
+    { name: 'MCP', href: '#mcp', id: 'mcp', isRoute: false },
     { name: 'Demo', href: '#demo', id: 'demo', isRoute: false },
     { name: 'Download', href: '/download', id: 'download', isRoute: true },
     { name: 'Docs', href: '/docs', id: 'docs', isRoute: true },

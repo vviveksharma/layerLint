@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import SEO from '../components/SEO';
+import { MCPRUSH_LISTING_URL } from '../data/mcpLinks';
 
 const RELEASES_URL = 'https://github.com/vviveksharma/layerLint/releases';
 
@@ -277,7 +278,7 @@ sudo mv layerlint /usr/local/bin/`;
 
             <div className="pt-6 border-t border-gray-200">
               <h3 className="text-gray-900 font-semibold mb-4">Other Installation Methods</h3>
-              <div className="grid md:grid-cols-2 gap-4 text-left">
+              <div className="grid md:grid-cols-3 gap-4 text-left">
                 <div className="bg-white rounded-xl p-6 border border-gray-200 hover:shadow-md transition-shadow">
                   <h4 className="text-gray-900 font-medium mb-3 text-base">Install Script (Linux/macOS)</h4>
                   <div tabIndex={0} role="region" aria-label="Install script command" className="bg-gray-50 p-4 rounded-lg overflow-x-auto">
@@ -295,6 +296,32 @@ sudo mv layerlint /usr/local/bin/`;
                     <code className="text-xs text-gray-700 font-mono block">
                       cd layerLint && go build ./cmd/layerlint
                     </code>
+                  </div>
+                </div>
+                <div className="bg-white rounded-xl p-6 border border-gray-200 hover:shadow-md transition-shadow">
+                  <h4 className="text-gray-900 font-medium mb-3 text-base">Connect via MCP</h4>
+                  <p className="text-xs text-gray-500 mb-3">
+                    Read-only stdio server for Cursor, Claude Code, and Codex. Docker image:{' '}
+                    <code className="text-gray-700">ghcr.io/vviveksharma/layerlint</code>.
+                  </p>
+                  <div className="bg-gray-50 p-4 rounded-lg overflow-x-auto space-y-2">
+                    <code className="text-xs text-gray-700 font-mono block">layerlint mcp</code>
+                    <code className="text-xs text-gray-700 font-mono block break-all">
+                      {`{"mcpServers":{"layerlint":{"command":"layerlint","args":["mcp"]}}}`}
+                    </code>
+                  </div>
+                  <div className="mt-3 flex flex-col gap-1 text-xs">
+                    <a href="/docs/mcp" className="text-gray-600 underline hover:text-gray-900">
+                      Full MCP guide
+                    </a>
+                    <a
+                      href={MCPRUSH_LISTING_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-gray-600 underline hover:text-gray-900"
+                    >
+                      Listed on MCPRush
+                    </a>
                   </div>
                 </div>
               </div>

@@ -84,6 +84,8 @@ LayerLint ships a read-only Model Context Protocol server over stdio. It exposes
 agents. See [mcp_tools.md](mcp_tools.md) for every command with real server
 responses.
 
+Listed on [MCPRush](https://mcprush.com/claim?s=layerlint-mcp). Website guide: [layerlint.in/#mcp](https://layerlint.in/#mcp).
+
 Claude Desktop / Cursor:
 
 ```json
