@@ -117,7 +117,12 @@ const McpSection = () => {
                 )}
               </button>
             </div>
-            <pre className="p-6 text-sm font-mono text-gray-800 overflow-x-auto">
+            <pre
+              tabIndex={0}
+              role="region"
+              aria-label="MCP client configuration JSON"
+              className="p-6 text-sm font-mono text-gray-800 overflow-x-auto"
+            >
               <code>{MCP_CONFIG}</code>
             </pre>
             <div className="px-6 py-4 border-t border-gray-200 bg-white space-y-2 text-sm text-gray-600">

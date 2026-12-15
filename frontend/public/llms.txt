@@ -18,6 +18,7 @@ LayerLint is a Go CLI and GitHub Action that finds Dockerfile issues that break 
 - Tools: scan_path, lint_dockerfile, list_rules, explain_rule
 - Config: {"mcpServers":{"layerlint":{"command":"layerlint","args":["mcp"]}}}
 - https://layerlint.in/#mcp
+- https://layerlint.in/docs/mcp
 - https://layerlint.in/docs/mcp.md
 - https://github.com/vviveksharma/layerLint/blob/main/mcp_tools.md
 - https://mcprush.com/claim?s=layerlint-mcp (MCPRush listing)
